@@ -1,4 +1,5 @@
-// Edit this equation and reload. We draw F(x,y,z) = 0 inside a ball.
+// Edit F, save, then select this file again with Run GLSL.
+// We draw F(x,y,z) = 0 inside a ball.
 // Here y is vertical, so y = x² - z² gives a saddle.
 float F(float x, float y, float z){
     return y - x*x + z*z;

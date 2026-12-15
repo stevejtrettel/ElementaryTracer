@@ -27,7 +27,13 @@
   header { display:grid; grid-template-columns:1fr 40%; gap:2.2rem; align-items:center; padding:3rem 0 }
   h1 { font-size:clamp(2rem,4.8vw,2.8rem); font-weight:700 }
   header p { margin:1rem 0; font-size:1.3rem; line-height:1.45 }
-  header div a { font:500 .95rem var(--sans) }
+  .actions { display:flex; flex-wrap:wrap; gap:.6rem }
+  .actions a,.actions button { font:500 .94rem/1.4 var(--sans); border:1px solid #7a9abb;
+    border-radius:5px; padding:.55rem .85rem; cursor:pointer }
+  .actions button { color:#171819; background:#96b9da }
+  .actions button:hover { background:#b1ccea }
+  .actions a:hover { background:#272b30; text-decoration:none }
+  #file-error { color:#ecb098; font:1rem/1.5 var(--sans) }
   .feature { position:relative }
   .feature img { width:100%; display:block; border-radius:6px }
   .feature span { position:absolute; bottom:.6rem; right:1rem; color:white; font:italic 1rem 'EB Garamond',Georgia,serif }
@@ -69,7 +75,10 @@
     <h1>Elementary Tracer</h1>
     <p>A cleanup of my very first path tracer, December 2020, written to be accessible to mathematicians.</p>
     <p>You supply a single file describing your object as a signed distance function, and some basic material properties. The tracer does the rest.</p>
-    <a href="#write">Draw your own surface →</a>
+    <div class="actions">
+      <a href="scenes/formula.glsl" download>Download template</a>
+      <button type="button">Run GLSL</button>
+    </div>
   </div>
   <a class="feature" href="viewer.html?scene=hopf">
     <img src="images/feature.jpg" alt="Linked gold and silver circles of the Hopf fibration">
@@ -147,6 +156,15 @@
 <section id="write">
   <h2>Write a scene</h2>
   <article>
+    <h3>Try it in your browser</h3>
+    <p>Download <code>formula.glsl</code> and open it in a text editor. Edit the first function, save the file, then choose <strong>Run GLSL</strong> or drop the file on this page. Your browser reads it locally. There’s nothing to install or upload.</p>
+    <div class="actions">
+      <a href="scenes/formula.glsl" download>Download template</a>
+      <button type="button">Run GLSL</button>
+    </div>
+    <p>After each edit, come back and select the file again. The viewer runs the copy you selected. It expects an Elementary Tracer scene with <code>sdfOf</code> and <code>materialOf</code>.</p>
+  </article>
+  <article>
     <div>
       <h3>Start with an equation</h3>
       <p>The <a href="viewer.html?scene=formula">saddle</a> is the graph of <i>y = x² − z²</i>. Move everything to one side and the surface is the set of points where <i>F(x, y, z) = 0</i>.</p>
@@ -156,12 +174,8 @@
       <p>The rest of <a href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/formula.glsl">formula.glsl</a> estimates the gradient from nearby values. The distance to the plane given by the linear approximation is |F| / ‖∇F‖. This works best on smooth surfaces and can miss detail near singularities.</p>
     </div>
     <div>
-      <h3>Try your own</h3>
-      <p><a href="https://github.com/stevejtrettel/ElementaryTracer/archive/refs/heads/main.zip">Download the source</a> and unzip it. In a terminal, open the folder containing <code>viewer.html</code> and start a local server with Python 3.</p>
-      <pre>python3 -m http.server 8000 --bind 127.0.0.1</pre>
-      <p>Copy <code>scenes/formula.glsl</code> to <code>scenes/wave.glsl</code>. Replace the return line in <code>F</code> with this one.</p>
+      <p>To turn the saddle into a wave, replace the return line in <code>F</code> with this one.</p>
       <pre>return y - 0.3*sin(5.0*x)*cos(5.0*z);</pre>
-      <p>Save and open <a href="http://127.0.0.1:8000/viewer.html?scene=wave">your local wave</a>. Try changing the frequencies and reload. The viewer needs WebGL 2 with floating-point render targets.</p>
     </div>
   </article>
   <article>
@@ -178,10 +192,53 @@ return max(alongX, alongZ);</pre>
     </div>
   </article>
 </section>
+<section id="local">
+  <h2>Run the whole project locally</h2>
+  <article>
+    <p><a href="https://github.com/stevejtrettel/ElementaryTracer/archive/refs/heads/main.zip">Download the code</a> and unzip it. Open a terminal in the folder containing <code>index.html</code> and run this command with Python 3.</p>
+    <pre>python3 -m http.server 8000 --bind 127.0.0.1</pre>
+    <p>Open <a href="http://127.0.0.1:8000/">http://127.0.0.1:8000/</a>. Choose a scene, edit its file in <code>scenes/</code> and reload the viewer to see your changes. Press Ctrl+C in the terminal to stop the server.</p>
+    <p>No npm packages or build step are needed. The viewer requires WebGL 2 with floating-point render targets.</p>
+  </article>
+</section>
 </main>
 <footer>
   <span>Elementary Tracer · Steve Trettel</span>
   <a href="https://github.com/stevejtrettel/PathTracer">Original PathTracer ↗</a>
   <a href="#scenes">Back to scenes ↑</a>
 </footer>
+<input id="file" type="file" accept=".glsl" hidden>
+<p id="file-error" role="alert" tabindex="-1"></p>
+<script>
+  const picker = document.querySelector('#file')
+  const message = document.querySelector('#file-error')
+
+  async function runScene(file) {
+    message.textContent = ''
+    try {
+      if (!file || !/\.glsl$/i.test(file.name)) throw Error('Choose an Elementary Tracer .glsl file.')
+      const scene = await file.text()
+      if (!scene.trim()) throw Error('This file is empty. Try the template.')
+      sessionStorage.setItem('ElementaryTracer.scene', scene)
+      location.href = 'viewer.html?local'
+    } catch (error) {
+      message.textContent = error.message
+      message.focus()
+    }
+  }
+
+  for (const button of document.querySelectorAll('.actions button')) {
+    button.onclick = () => {
+      button.after(message)
+      picker.value = ''
+      picker.click()
+    }
+  }
+  picker.onchange = () => runScene(picker.files[0])
+  window.ondragover = event => event.preventDefault()
+  window.ondrop = event => {
+    event.preventDefault()
+    runScene(event.dataTransfer.files[0])
+  }
+</script>
 </html>

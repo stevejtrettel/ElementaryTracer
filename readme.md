@@ -7,10 +7,25 @@ A small, readable path tracer for mathematicians.
 Elementary Tracer grew out of [PathTracer](https://github.com/stevejtrettel/PathTracer),
 a project I started in 2020. Each scene is a single hand-written GLSL file.
 
-Serve this directory with a static server, for example
-`python3 -m http.server 8000 --bind 127.0.0.1`, then open
-[localhost:8000](http://localhost:8000). Requires WebGL2 and
-`EXT_color_buffer_float`. No installation or build step.
+## Try a scene in your browser
+
+On the [homepage](https://stevejtrettel.github.io/ElementaryTracer/), choose
+**Download template**. Edit the first function in `formula.glsl`, save it,
+then choose **Run GLSL** or drop the file on the homepage. Your browser
+keeps the selected copy in this tab. Select it again after each edit.
+
+## Run locally
+
+[Download the code](https://github.com/stevejtrettel/ElementaryTracer/archive/refs/heads/main.zip)
+and unzip it. In the folder containing `index.html`, start Python 3’s web server.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+Open [127.0.0.1:8000](http://127.0.0.1:8000/). Press Ctrl+C in the
+terminal to stop the server. No npm install or build step is needed.
+Both methods require WebGL2 and `EXT_color_buffer_float`.
 
 Open a scene from the homepage. Drag to orbit, right-drag to pan and scroll to dolly. Click the sample count
 in the lower right to open the camera sliders and Save PNG button.
@@ -126,7 +141,7 @@ and can miss fine detail near grazing rays.
 
 ## Write a scene
 
-Edit [scene.glsl](scene.glsl) and reload. Start with the three balls, or
+Open the [default viewer](http://127.0.0.1:8000/viewer.html), edit [scene.glsl](scene.glsl) and reload. Start with the three balls, or
 replace the whole file with this blue ring.
 
 ```glsl

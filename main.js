@@ -67,9 +67,13 @@ async function start() {
         throw Error('Elementary Tracer needs WebGL2 with floating-point render targets.')
 
     const tracer = await source('tracer.glsl')
-    const name = new URLSearchParams(location.search).get('scene')
+    const params = new URLSearchParams(location.search)
+    const name = params.get('scene')
     if (name && !/^[a-zA-Z0-9_-]+$/.test(name)) throw Error('Invalid scene name')
-    const scene = await source(name ? `scenes/${name}.glsl` : 'scene.glsl')
+    const scene = params.has('local')
+        ? sessionStorage.getItem('ElementaryTracer.scene')
+        : await source(name ? `scenes/${name}.glsl` : 'scene.glsl')
+    if (!scene) throw Error('Choose a scene file on the homepage to run it in this tab.')
     const trace = program(tracer.replace('#pragma scene', () => '\n#line 1 1\n' + scene + '\n#line 1 2\n'))
     const display = program(displayShader)
     const uniform = name => gl.getUniformLocation(trace, name)
@@ -136,5 +140,11 @@ async function start() {
 }
 
 start().catch(error => {
-    document.body.appendChild(document.createElement('pre')).textContent = error.message
+    const message = document.body.appendChild(document.createElement('pre'))
+    message.textContent = error.message + '\n\n'
+    const retry = document.createElement('a')
+    retry.href = './#write'
+    retry.textContent = 'Back to Run GLSL'
+    retry.style.color = '#b9cde1'
+    message.append(retry)
 })

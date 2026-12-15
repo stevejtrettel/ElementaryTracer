@@ -83,15 +83,17 @@ async function start() {
         : await source(name ? `scenes/${name}.glsl` : 'scene.glsl')
     if (!scene) throw Error('Choose a scene file on the homepage to run it in this tab.')
 
-    const dialog = document.querySelector('dialog')
+    const panel = document.querySelector('#editor')
+    const toggle = document.querySelector('#source')
     const editor = document.querySelector('textarea')
     const errors = document.querySelector('#errors')
     editor.value = scene
     editor.setSelectionRange(0, 0)
-    const split = params.has('edit')
-    const openEditor = () => split ? dialog.show() : dialog.showModal()
-    document.querySelector('#source').onclick = openEditor
-    if (split) openEditor()
+    toggle.onclick = () => {
+        panel.hidden = !panel.hidden
+        toggle.ariaExpanded = String(!panel.hidden)
+    }
+    if (params.has('edit')) toggle.click()
     document.querySelector('#run').onclick = run
     editor.onkeydown = event => {
         if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
@@ -114,7 +116,7 @@ async function start() {
             replacement = program(tracer.replace('#pragma scene', () => code))
         } catch (error) {
             errors.textContent = error.message
-            if (!dialog.open) openEditor()
+            if (panel.hidden) toggle.click()
             return
         }
         if (trace) gl.deleteProgram(trace)
@@ -123,7 +125,6 @@ async function start() {
         sampleNumber = uniform('sampleNumber')
         samples = 0
         errors.textContent = ''
-        if (!split) dialog.close()
     }
 
     camera(canvas, (position, rotation) => {

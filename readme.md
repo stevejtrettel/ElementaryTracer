@@ -33,7 +33,9 @@ terminal to stop the server. No npm install or build step is needed.
 Both methods require WebGL2 and `EXT_color_buffer_float`.
 
 Open a scene from the homepage. Drag to orbit, right-drag to pan and scroll to dolly. Click the sample count
-in the lower right to open the camera sliders. Choose **GLSL** to edit the current scene or **Save PNG** to save the image.
+in the lower right to open the camera sliders. Choose **Save PNG** to save the image.
+Use `{ }` in the lower left to show or hide the editor. Hiding it gives the
+render the whole window. Resizing restarts sampling and keeps your edits.
 
 Each frame adds one sample per pixel (spp). Moving the camera or changing
 the lens starts the average over. Exposure changes only the display.

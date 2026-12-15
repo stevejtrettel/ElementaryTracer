@@ -4,12 +4,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Elementary Tracer</title>
 <style>
-  body { margin: 0; background: #15191e; color: white; font: 14px system-ui; }
-  main { position: relative; container-type: inline-size; height: 100dvh; }
+  body { display: flex; height: 100dvh; margin: 0; background: #15191e; color: white; font: 14px system-ui; }
+  main { flex: 1; min-width: 0; min-height: 0; position: relative; container-type: inline-size; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
-  details, pre { position: absolute; bottom: 12px; right: 12px; background: #141820ed;
+  #source, details, pre { position: absolute; bottom: 12px; right: 12px; background: #141820ed;
     border-radius: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
-  details[open] { left: 12px; }
+  #source { left: 12px; right: auto; height: 34px; width: 42px; padding: 0; border: 0; font: 15px monospace; }
+  #source:hover, #source[aria-expanded="true"] { background: #314254; color: #c8e4ff; }
+  details[open] { left: 64px; }
   summary { list-style: none; cursor: pointer; padding: 0 10px; line-height: 34px; border-radius: 8px; }
   summary::-webkit-details-marker { display: none; }
   summary::after { content: ""; display: inline-block; width: 6px; height: 6px;
@@ -28,35 +30,27 @@
   input::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: #e1ecfa; }
   button { font: inherit; background: transparent; color: inherit; cursor: pointer;
     padding: 0 8px; height: 24px; border-radius: 5px; border: 1px solid #687483; }
-  .actions { display: flex; gap: 6px; }
-  dialog { background: #1e1d1b; color: #eeece8; border: 1px solid #494844; border-radius: 8px; }
-  dialog::backdrop { background: #0007; }
-  dialog form, dialog footer { display: flex; align-items: center; justify-content: space-between; }
-  textarea { display: block; box-sizing: border-box; width: min(82vw, 84ch); height: 60dvh;
-    margin: 12px 0; padding: 10px; resize: none; background: #141516; color: #eeece8;
+  aside:not([hidden]) { display: flex; flex-direction: column; order: -1; box-sizing: border-box;
+    width: 43%; padding: 14px; background: #1e1d1b; color: #eeece8; }
+  footer { display: flex; justify-content: space-between; }
+  textarea { flex: 1; min-height: 0; margin: 12px 0; padding: 10px; resize: none;
+    background: #141516; color: #eeece8;
     border: 1px solid #494844; border-radius: 4px; font: 13px/1.5 ui-monospace, monospace; }
   #errors { white-space: pre-wrap; overflow: auto; max-height: 14dvh; color: #ffb19e; }
   #errors:not(:empty) { margin-bottom: 12px; }
   #run { background: #96b9da; color: #171819; border-color: transparent; padding-inline: 16px; }
-  /* A non-modal editor shares the screen with the live canvas. */
-  body:has(dialog[open]:not(:modal)) { display: grid; grid-template-columns: 43% 57%; }
-  dialog[open]:not(:modal) { position: static; grid-area: 1 / 1; display: flex; flex-direction: column;
-    box-sizing: border-box; width: 100%; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
-  dialog:not(:modal) textarea { width: 100%; flex: 1; min-height: 0; white-space: pre-wrap; }
-  body:has(dialog[open]:not(:modal)) #source { display: none; }
   @media (max-width: 800px) {
-    body:has(dialog[open]:not(:modal)) { grid-template-columns: 100%; }
-    body:has(dialog[open]:not(:modal)) main { height: 42dvh; }
-    dialog[open]:not(:modal) { grid-area: 2 / 1; height: 58dvh; }
+    body { flex-direction: column; }
+    aside:not([hidden]) { order: 1; width: 100%; height: 58dvh; }
   }
   @container (max-width: 840px) {
     section { grid-template-columns: 1fr 1fr; gap: 2px 16px; padding: 6px 10px 5px; }
-    .actions { grid-column: 1 / -1; }
+    #save { justify-self: start; }
   }
   @container (min-width: 480px) and (max-width: 840px) {
     section { grid-template-columns: 1fr 1fr auto; }
-    .actions { grid-area: 1 / 3; justify-self: center; }
-    details[open] summary { width: 150px; padding: 0; text-align: center; line-height: 28px; }
+    #save { grid-area: 1 / 3; justify-self: center; }
+    details[open] summary { width: 100px; padding: 0; text-align: center; line-height: 28px; }
   }
   @container (max-width: 400px) {
     section { grid-template-columns: 1fr; }
@@ -67,28 +61,26 @@
 </style>
 <main>
 <canvas></canvas>
+<button id="source" aria-label="Toggle scene editor" aria-controls="editor" aria-expanded="false" title="Toggle scene editor">{ }</button>
 <details>
-  <summary aria-label="Camera controls, scene GLSL and Save PNG" title="Camera controls, scene GLSL and Save PNG"><output>0 spp</output></summary>
+  <summary aria-label="Camera controls and Save PNG" title="Camera controls and Save PNG"><output>0 spp</output></summary>
   <section>
     <label>FOV (°) <input id="fov" type="range" min="1" max="160" value="40"><span aria-hidden="true"></span></label>
     <label>Aperture <input id="aperture" type="range" min="0" max="0.3" step="0.0005" value="0"><span aria-hidden="true"></span></label>
     <label>Focus <input id="focalLength" type="range" min="0.01" max="40" step="0.01" value="10.44"><span aria-hidden="true"></span></label>
     <label>Exposure <input id="exposure" type="range" min="0" max="2" step="0.01" value="1"><span aria-hidden="true"></span></label>
-    <div class="actions">
-      <button id="source" aria-haspopup="dialog" title="Edit scene GLSL">GLSL</button>
-      <button id="save">Save PNG</button>
-    </div>
+    <button id="save">Save PNG</button>
   </section>
 </details>
 </main>
-<dialog aria-label="Scene GLSL">
-  <form method="dialog">Scene GLSL <button>Close</button></form>
-  <textarea autofocus aria-label="Scene GLSL" spellcheck="false" autocapitalize="off" autocorrect="off" wrap="off"></textarea>
+<aside id="editor" aria-label="Scene editor" hidden>
+  <strong>Scene GLSL</strong>
+  <textarea aria-label="Scene GLSL" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
   <div id="errors" role="alert"></div>
   <footer>
     <button id="download">Download GLSL</button>
     <button id="run" title="Ctrl+Enter or ⌘Enter">Run</button>
   </footer>
-</dialog>
+</aside>
 <script type="module" src="main.js"></script>
 </html>

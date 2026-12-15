@@ -81,16 +81,10 @@ Open these URLs while running the server on port 8000.
   just inside a glass marble. Try changing `scale` from 0.68 to 1.1 to zoom in.
   The gradient gives a local distance estimate that can lose detail near nodes.
   [Source](scenes/marble.glsl)
-- [Quartic marble](http://localhost:8000/?scene=quartic) suspends a golden
-  quartic in clear glass. Orbit to look through each of the six openings.
-  [Source](scenes/quartic.glsl)
 - [Negroni](http://localhost:8000/?scene=negroni) reuses one cavity for
   the inside of the tumbler and the outside of the drink. Change `level`
   to see how absorption varies with the distance through the liquid.
   [Source](scenes/negroni.glsl)
-- [Gin bottle](http://localhost:8000/?scene=gin) joins two cylinders with
-  a smooth minimum and thickens the profile into a hollow glass bottle.
-  [Source](scenes/gin.glsl)
 
 The Negroni combines the [December 31, 2020 tumbler](https://github.com/stevejtrettel/PathTracer/blob/da7183407de6f124f80842a85aa912536602a83f/glsl/accShader/09basicObjects.glsl)
 with the [December 30 drink recipe](https://github.com/stevejtrettel/PathTracer/blob/2011d7e7b7e51b0b2339bbb8df00a7c8e6f1a1cc/glsl/accShader/10scene.glsl).
@@ -103,8 +97,7 @@ file name before `.glsl`. Without a scene name the viewer loads the root `scene.
 
 ### Hand-written studies
 
-Each link opens a scene in the same room. Each source file contains all
-the geometry and material definitions for that study.
+Each source file contains the geometry and materials for one scene.
 
 | Scene | Construction | Code |
 | --- | --- | --- |
@@ -112,8 +105,9 @@ the geometry and material definitions for that study.
 | [Dandelin spheres](http://localhost:8000/?scene=dandelin) | Inscribe two spheres in a cone. They touch the cutting plane at the foci of the ellipse. | [GLSL](scenes/dandelin.glsl) |
 | [Jade cinquefoil](http://localhost:8000/?scene=jade) | Thicken a (2,5) torus knot and let light scatter through the stone. | [GLSL](scenes/jade.glsl) |
 | [Nested glass](http://localhost:8000/?scene=nested) | Surround an amber sphere with two hollow, rounded glass cubes turned in opposite directions. | [GLSL](scenes/nested.glsl) |
+| [Two balls, three ways](http://localhost:8000/?scene=csg) | Compare the union, intersection and difference of two balls from left to right. | [GLSL](scenes/csg.glsl) |
+| [Drilled cube](http://localhost:8000/?scene=drilled) | Intersect a cube with a ball, then subtract the union of three cylinders. | [GLSL](scenes/drilled.glsl) |
 | [Steinmetz solid](http://localhost:8000/?scene=steinmetz) | Intersect perpendicular cylinders in emerald glass. | [GLSL](scenes/steinmetz.glsl) |
-| [Napkin rings](http://localhost:8000/?scene=napkin) | Drill three unequal spheres so the remaining rings have equal volume. | [GLSL](scenes/napkin.glsl) |
 | [Ruled hyperboloid](http://localhost:8000/?scene=hyperboloid) | Twist two families of straight rods by opposite angles. | [GLSL](scenes/hyperboloid.glsl) |
 | [Copper trefoil](http://localhost:8000/?scene=trefoil) | Follow a closed parametric curve with 96 short capsules. | [GLSL](scenes/trefoil.glsl) |
 | [Möbius band](http://localhost:8000/?scene=mobius) | Turn a rounded rectangle through half a revolution as it travels around a circle. | [GLSL](scenes/mobius.glsl) |
@@ -131,9 +125,6 @@ and can miss fine detail near grazing rays.
 
 ## More things to draw
 
-- **A family of quartics.** In the quartic marble, vary the right side of
-  `(x²−1)² + (y²−1)² + (z²−1)² = c²` through c = 1. Eight separate lobes
-  meet and open into tubes. For c up to 1.25 the same distance bound works.
 - **A spherical shell.** Cut a smaller sphere out of a larger one. Offset
   the cavity to make one side absorb more light than the other.
 - **A bottle of Campari.** Revolve a profile to make the body and neck.
@@ -238,7 +229,16 @@ using `sdfOf`. The default of zero keeps rays straight between surfaces.
 The viewer replaces `#pragma scene` in the tracer with the contents of the
 selected scene file. Shader errors with source number 1 refer to that file.
 
-Every scene shares the matte blue room in [tracer.glsl](tracer.glsl).
+### Room color
+
+The room defaults to muted blue. To change the walls, floor and ceiling,
+add one line at the top of the scene, as in the [drilled cube](scenes/drilled.glsl).
+Use linear RGB reflectances between 0 and 1. Omit the line to restore blue.
+
+```glsl
+#define ROOM_COLOR vec3(0.18, 0.105, 0.075)
+```
+
 The floor is at y = 0. Two emissive spheres provide a warm key and a cool
 rim. Camera paths find them by chance, so let the image accumulate.
 There is no sky light outside the room.

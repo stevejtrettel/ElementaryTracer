@@ -5,6 +5,9 @@ float F(float x, float y, float z){
     return y - x*x + z*z;
 }
 
+// Optional room color. Uncomment for warm clay.
+// #define ROOM_COLOR vec3(0.18, 0.105, 0.075)
+
 // Approximate each partial derivative by a centered difference.
 vec3 gradient(float x, float y, float z){
     const float h = 0.001;

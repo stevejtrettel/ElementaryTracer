@@ -548,14 +548,13 @@ void landOnSurface(inout Path path, float dist, float backoff){
     flow(path.ray, dist);
 }
 
-// Blue room and two spherical emitters --------------------------------
+// Matte room and two spherical emitters --------------------------------
 // The floor is y = 0. A camera outside sees through the nearest wall.
 const vec3 roomCenter = vec3(0., 6., 3.);
 const vec3 roomHalf = vec3(10., 6., 11.);
-const Material blueRoom = Material(
-    0.15 * vec3(171, 203, 240) / 255., vec3(1), vec3(0), 0., 0., 0.,
-    1., vec3(0), vec3(0), 0., 1.
-);
+#ifndef ROOM_COLOR
+#define ROOM_COLOR (0.15 * vec3(171, 203, 240) / 255.)
+#endif
 
 struct Lamp {
     vec3 center;
@@ -609,7 +608,8 @@ void landOnEnvironment(inout Path path, float dist, int id){
     Material material;
     if(id == ROOM){
         n = -boxNormal(p - roomCenter, roomHalf);
-        material = blueRoom;
+        material = white;
+        material.diffuse = ROOM_COLOR;
     }
     else{
         Lamp lamp = lamps[id - ROOM - 1];

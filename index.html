@@ -96,6 +96,10 @@
       <a class="source" aria-label="Interlocking rings source" title="Read scenes/links.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/links.glsl">&lt;/&gt;</a></li>
     <li><a href="viewer.html?scene=formula"><img src="images/formula.jpg" width="192" height="128" alt="">Saddle</a>
       <a class="source" aria-label="Saddle source" title="Read scenes/formula.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/formula.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=csg"><img src="images/csg.jpg" width="192" height="128" alt="">Two balls, three ways</a>
+      <a class="source" aria-label="Two balls, three ways source" title="Read scenes/csg.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/csg.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=drilled"><img src="images/drilled.jpg" width="192" height="128" alt="">Drilled cube</a>
+      <a class="source" aria-label="Drilled cube source" title="Read scenes/drilled.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/drilled.glsl">&lt;/&gt;</a></li>
     <li><a href="viewer.html?scene=gyroid"><img src="images/gyroid.jpg" width="192" height="128" alt="">Porcelain gyroid</a>
       <a class="source" aria-label="Porcelain gyroid source" title="Read scenes/gyroid.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/gyroid.glsl">&lt;/&gt;</a></li>
     <li><a href="viewer.html?scene=hopf"><img src="images/hopf.jpg" width="192" height="128" alt="">Hopf fibration</a>
@@ -112,12 +116,8 @@
       <a class="source" aria-label="Ruled hyperboloid source" title="Read scenes/hyperboloid.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/hyperboloid.glsl">&lt;/&gt;</a></li>
     <li><a href="viewer.html?scene=dandelin"><img src="images/dandelin.jpg" width="192" height="128" alt="">Dandelin spheres</a>
       <a class="source" aria-label="Dandelin spheres source" title="Read scenes/dandelin.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/dandelin.glsl">&lt;/&gt;</a></li>
-    <li><a href="viewer.html?scene=napkin"><img src="images/napkin.jpg" width="192" height="128" alt="">Napkin rings</a>
-      <a class="source" aria-label="Napkin rings source" title="Read scenes/napkin.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/napkin.glsl">&lt;/&gt;</a></li>
     <li><a href="viewer.html?scene=marble"><img src="images/marble.jpg" width="192" height="128" alt="">Barth sextic</a>
       <a class="source" aria-label="Barth sextic source" title="Read scenes/marble.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/marble.glsl">&lt;/&gt;</a></li>
-    <li><a href="viewer.html?scene=quartic"><img src="images/quartic.jpg" width="192" height="128" alt="">Quartic marble</a>
-      <a class="source" aria-label="Quartic marble source" title="Read scenes/quartic.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/quartic.glsl">&lt;/&gt;</a></li>
     <li><a href="viewer.html?scene=steinmetz"><img src="images/steinmetz.jpg" width="192" height="128" alt="">Steinmetz solid</a>
       <a class="source" aria-label="Steinmetz solid source" title="Read scenes/steinmetz.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/steinmetz.glsl">&lt;/&gt;</a></li>
     <li><a href="viewer.html?scene=nested"><img src="images/nested.jpg" width="192" height="128" alt="">Nested glass</a>
@@ -132,8 +132,6 @@
       <a class="source" aria-label="Espresso cup source" title="Read scenes/espresso.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/espresso.glsl">&lt;/&gt;</a></li>
     <li><a href="viewer.html?scene=negroni"><img src="images/negroni.jpg" width="192" height="128" alt="">Negroni</a>
       <a class="source" aria-label="Negroni source" title="Read scenes/negroni.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/negroni.glsl">&lt;/&gt;</a></li>
-    <li><a href="viewer.html?scene=gin"><img src="images/gin.jpg" width="192" height="128" alt="">Gin bottle</a>
-      <a class="source" aria-label="Gin bottle source" title="Read scenes/gin.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/gin.glsl">&lt;/&gt;</a></li>
     <li><a href="viewer.html?scene=beer"><img src="images/beer.jpg" width="192" height="128" alt="">Beer and foam</a>
       <a class="source" aria-label="Beer and foam source" title="Read scenes/beer.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/beer.glsl">&lt;/&gt;</a></li>
   </ul>
@@ -181,13 +179,14 @@
   <article>
     <div>
       <h3>Combine shapes</h3>
-      <p>For a solid, describe each point by its signed distance to the boundary. Negative values lie inside. The smaller of two distances gives a union and the larger gives an intersection.</p>
-      <p>In the <a href="viewer.html?scene=steinmetz">Steinmetz solid</a>, each cylinder has radius <i>r</i>. A point lies inside both exactly when the larger value is negative.</p>
-    </div>
-    <div>
-      <pre>float alongX = length(p.yz) - r;
-float alongZ = length(p.xy) - r;
-return max(alongX, alongZ);</pre>
+      <p>Constructive solid geometry (CSG) builds new solids from familiar ones. In <a href="viewer.html?scene=csg">Two balls, three ways</a>, let <i>a</i> and <i>b</i> be the signed distances to the two spheres. Each is negative inside its ball.</p>
+      <pre>min(a, b)    // union         inside either ball
+max(a, b)    // intersection  inside both balls
+max(a, -b)   // difference    inside A but outside B</pre>
+      <p>Try the <a href="viewer.html?scene=drilled">drilled cube</a>. Intersect a cube with a ball to trim the corners, take the union of three cylinders, then subtract that union. Try changing the radius of the holes.</p>
+      <h3>Change the room color</h3>
+      <p>Add this line at the top of any scene for a warm clay room. The three numbers are red, green and blue reflectances in linear RGB. Delete the line to restore the muted blue.</p>
+      <pre>#define ROOM_COLOR vec3(0.18, 0.105, 0.075)</pre>
       <p>Each scene pairs a geometry function, <code>sdfOf</code>, with a material function, <code>materialOf</code>. The <a href="https://github.com/stevejtrettel/ElementaryTracer#write-a-scene">scene guide</a> covers the built-in shapes, colors, glass and scattering.</p>
     </div>
   </article>

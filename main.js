@@ -74,6 +74,9 @@ async function start() {
         ? sessionStorage.getItem('ElementaryTracer.scene')
         : await source(name ? `scenes/${name}.glsl` : 'scene.glsl')
     if (!scene) throw Error('Choose a scene file on the homepage to run it in this tab.')
+    document.querySelector('dialog code').textContent = scene
+    document.querySelector('#source').onclick = () => document.querySelector('dialog').showModal()
+
     const trace = program(tracer.replace('#pragma scene', () => '\n#line 1 1\n' + scene + '\n#line 1 2\n'))
     const display = program(displayShader)
     const uniform = name => gl.getUniformLocation(trace, name)
@@ -119,7 +122,7 @@ async function start() {
         input.oninput()
     }
 
-    document.querySelector('button').onclick = () => {
+    document.querySelector('#save').onclick = () => {
         const link = document.createElement('a')
         link.download = 'scene.png'
         link.href = canvas.toDataURL()

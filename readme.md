@@ -2,6 +2,8 @@
 
 A small, readable path tracer for mathematicians.
 
+[Explore the scenes](https://stevejtrettel.github.io/ElementaryTracer/) or [learn to draw a surface](https://stevejtrettel.github.io/ElementaryTracer/#write).
+
 Elementary Tracer grew out of [PathTracer](https://github.com/stevejtrettel/PathTracer),
 a project I started in 2020. Each scene is a single hand-written GLSL file.
 
@@ -10,7 +12,7 @@ Serve this directory with a static server, for example
 [localhost:8000](http://localhost:8000). Requires WebGL2 and
 `EXT_color_buffer_float`. No installation or build step.
 
-Drag to orbit, right-drag to pan and scroll to dolly. Click the sample count
+Open a scene from the homepage. Drag to orbit, right-drag to pan and scroll to dolly. Click the sample count
 in the lower right to open the camera sliders and Save PNG button.
 
 Each frame adds one sample per pixel (spp). Moving the camera or changing
@@ -52,7 +54,7 @@ points can be missed. For finer detail try lowering the step cap `0.08`.
 
 Open these URLs while running the server on port 8000.
 
-- [Three balls](http://localhost:8000/) pairs the same sphere formula with
+- [Three balls](http://localhost:8000/viewer.html) pairs the same sphere formula with
   paint, gold and glass. [Source](scene.glsl)
 - [Interlocking rings](http://localhost:8000/?scene=links) rotates two tori
   in opposite directions. Orbit to follow the brass through the sea glass.
@@ -235,4 +237,4 @@ There is no sky light outside the room.
 - [main.js](main.js) inserts the scene at the marked line, alternates two
   floating-point textures and tone maps the result for display.
 - [camera.js](camera.js) controls mouse navigation and the starting pose.
-  [index.html](index.html) holds the canvas and camera panel.
+  [viewer.html](viewer.html) holds the canvas and camera panel.

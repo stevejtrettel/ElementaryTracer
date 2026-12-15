@@ -2,57 +2,185 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Elementary Tracer</title>
+<title>Elementary Tracer · A path tracer for mathematicians</title>
+<meta name="description" content="Explore mathematical surfaces in glass, porcelain and metal. Draw your own equation in a small, hand-written WebGL path tracer.">
+<script>
+  // Keep the original ?scene=… links working.
+  if (new URLSearchParams(location.search).has('scene'))
+    location.replace('viewer.html' + location.search + location.hash)
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono&amp;display=swap">
 <style>
-  body { margin: 0; background: #15191e; color: white; font: 14px system-ui; }
-  canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; cursor: grab; }
-  details, pre { position: fixed; bottom: 12px; right: 12px; background: #141820ed;
-    border-radius: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
-  details[open] { left: 12px; }
-  summary { list-style: none; cursor: pointer; padding: 0 10px; line-height: 34px; border-radius: 8px; }
-  summary::-webkit-details-marker { display: none; }
-  summary::after { content: ""; display: inline-block; width: 6px; height: 6px;
-    margin: 0 1px 0 10px; border: solid #b9cde1; border-width: 1.5px 1.5px 0 0; transform: rotate(-45deg); }
-  details[open] summary { position: absolute; right: 0; bottom: 0; }
-  details[open] summary::after { transform: translateY(-3px) rotate(135deg); }
-  summary:hover, button:hover { background: #ffffff16; }
-  section { display: grid; grid-template-columns: repeat(4, 1fr) auto;
-    align-items: center; gap: 16px; padding: 5px 114px 5px 12px; }
-  label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-  label span { min-width: 4ch; text-align: right; color: #b9cde1; }
-  #aperture + span { min-width: 6ch; }
-  input { appearance: none; flex: 1; width: 0; height: 22px; margin: 0;
-    background: linear-gradient(#687483, #687483) center / 100% 2px no-repeat; cursor: pointer; }
-  input::-webkit-slider-thumb { appearance: none; width: 11px; height: 11px; border-radius: 50%; background: #e1ecfa; }
-  input::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: #e1ecfa; }
-  button { font: inherit; background: transparent; color: inherit; cursor: pointer;
-    padding: 0 8px; height: 24px; border-radius: 5px; border: 1px solid #687483; }
-  @media (max-width: 840px) {
-    section { grid-template-columns: 1fr 1fr; gap: 2px 16px; padding: 6px 10px 5px; }
-    button { justify-self: start; }
+  * { box-sizing:border-box }
+  body { --sans:'IBM Plex Sans','Helvetica Neue',sans-serif; --mono:'JetBrains Mono',Menlo,monospace;
+    background:#1e1d1b; color:#d5d3cf; margin:0 auto; max-width:58rem; padding:0 2rem;
+    font:1.175rem/1.62 'EB Garamond',Georgia,serif }
+  a { color:#8cb0d3; text-decoration:none }
+  a:hover,a:focus-visible { color:#b1ccea; text-decoration:underline; text-underline-offset:4px }
+  p,h1,h2,h3,ul { margin:0 }
+  h1,h2,h3 { font:600 1.5rem/1.2 var(--sans); letter-spacing:-.02em; color:#eeece8 }
+  nav,footer { display:flex; flex-wrap:wrap; gap:12px 28px; align-items:center; font:500 .95rem var(--sans);
+    padding:1.5rem 0; border-bottom:1px solid #383735 }
+  nav a:first-child { margin-right:auto; font-size:1.1rem; color:#eeece8; font-weight:600 }
+  footer { border-top:1px solid #383735; border-bottom:none; color:#aaa8a4 }
+  footer span { margin-right:auto }
+  header { display:grid; grid-template-columns:1fr 40%; gap:2.2rem; align-items:center; padding:3rem 0 }
+  h1 { font-size:clamp(2rem,4.8vw,2.8rem); font-weight:700 }
+  header p { margin:1rem 0; font-size:1.3rem; line-height:1.45 }
+  header div a { font:500 .95rem var(--sans) }
+  .feature { position:relative }
+  .feature img { width:100%; display:block; border-radius:6px }
+  .feature span { position:absolute; bottom:.6rem; right:1rem; color:white; font:italic 1rem 'EB Garamond',Georgia,serif }
+  b { font:14px var(--sans) }
+  section { border-top:1px solid #383735; padding:2rem 0 3rem; scroll-margin:12px }
+  section > p { margin:.5rem 0 1.5rem; color:#b7b5b1 }
+  ul { padding:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1.25rem 1rem; list-style:none }
+  li { position:relative; border:1px solid #383735; border-radius:6px; overflow:hidden }
+  li:hover { border-color:#7a9abb }
+  li a { display:block; color:#eeece8; font:500 .97rem/1.3 var(--sans) }
+  li a:first-child { padding:0 0 12px; text-align:center }
+  li img { display:block; width:100%; height:auto; margin-bottom:10px }
+  li .source { position:absolute; top:0; right:0; background:#15171bd6; color:#b6d1eb;
+    font:12px var(--mono); padding:5px 7px; border-radius:0 0 0 5px }
+  article { max-width:44rem; margin:0 auto }
+  article p,pre { margin:1rem 0 }
+  h3 { margin-top:2rem; font-size:1.2rem }
+  code,pre { font:14px/1.65 var(--mono); color:#cbc9c5; overflow-wrap:anywhere }
+  pre { padding:16px; background:#272623; white-space:pre-wrap; border-radius:6px }
+  @media(max-width:800px){ ul { grid-template-columns:repeat(3,minmax(0,1fr)) } }
+  @media(max-width:660px){
+    body { padding:0 1.1rem }
+    header { grid-template-columns:1fr; gap:1.3rem; padding:2rem 0 }
+    nav { gap:12px 18px; font-size:.84rem }
+    nav a:first-child { width:100% }
+    ul { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+    li a:first-child { text-indent:0; font-size:.9rem; text-align:center }
   }
-  @media (min-width: 480px) and (max-width: 840px) {
-    section { grid-template-columns: 1fr 1fr 94px; }
-    button { grid-area: 1 / 3; justify-self: center; }
-    details[open] summary { width: 114px; padding: 0; text-align: center; line-height: 28px; }
-  }
-  @media (max-width: 400px) {
-    section { grid-template-columns: 1fr; }
-    label { display: grid; grid-template-columns: 54px 1fr 6ch; }
-    input { width: 100%; }
-  }
-  pre { padding: 12px; white-space: pre-wrap; max-width: 85vw; max-height: 85vh; overflow: auto; }
 </style>
-<canvas></canvas>
-<details>
-  <summary aria-label="Camera controls and Save PNG" title="Camera controls and Save PNG"><output>0 spp</output></summary>
-  <section>
-    <label>FOV (°) <input id="fov" type="range" min="1" max="160" value="40"><span aria-hidden="true"></span></label>
-    <label>Aperture <input id="aperture" type="range" min="0" max="0.3" step="0.0005" value="0"><span aria-hidden="true"></span></label>
-    <label>Focus <input id="focalLength" type="range" min="0.01" max="40" step="0.01" value="10.44"><span aria-hidden="true"></span></label>
-    <label>Exposure <input id="exposure" type="range" min="0" max="2" step="0.01" value="1"><span aria-hidden="true"></span></label>
-    <button>Save PNG</button>
-  </section>
-</details>
-<script type="module" src="main.js"></script>
+<nav>
+  <a href="https://stevejtrettel.site/">Steve Trettel</a>
+  <a href="#scenes">Scenes</a>
+  <a href="#guide">Controls</a>
+  <a href="#write">Write a scene</a>
+  <a href="https://github.com/stevejtrettel/ElementaryTracer">GitHub <b>↗</b></a>
+</nav>
+<header>
+  <div>
+    <h1>Elementary Tracer</h1>
+    <p>A small, readable path tracer for mathematicians. Each scene lives in a single GLSL file. Start with a familiar equation, then see what it looks like in glass, porcelain or polished metal.</p>
+    <a href="#write">Draw your own surface →</a>
+  </div>
+  <a class="feature" href="viewer.html?scene=hopf">
+    <img src="images/feature.jpg" alt="Linked gold and silver circles of the Hopf fibration">
+    <span>Hopf fibration <b>↗</b></span>
+  </a>
+</header>
+<main>
+<section id="scenes">
+  <h2>Scenes</h2>
+  <p>Open a scene and drag to orbit. Select &lt;/&gt; to read the GLSL for that scene.</p>
+  <ul>
+    <li><a href="viewer.html"><img src="images/root.jpg" width="192" height="128" alt="">Three balls</a>
+      <a class="source" aria-label="Three balls source" title="Read scene.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scene.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=links"><img src="images/links.jpg" width="192" height="128" alt="">Interlocking rings</a>
+      <a class="source" aria-label="Interlocking rings source" title="Read scenes/links.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/links.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=formula"><img src="images/formula.jpg" width="192" height="128" alt="">Saddle</a>
+      <a class="source" aria-label="Saddle source" title="Read scenes/formula.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/formula.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=gyroid"><img src="images/gyroid.jpg" width="192" height="128" alt="">Porcelain gyroid</a>
+      <a class="source" aria-label="Porcelain gyroid source" title="Read scenes/gyroid.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/gyroid.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=hopf"><img src="images/hopf.jpg" width="192" height="128" alt="">Hopf fibration</a>
+      <a class="source" aria-label="Hopf fibration source" title="Read scenes/hopf.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/hopf.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=clebsch"><img src="images/clebsch.jpg" width="192" height="128" alt="">Clebsch cubic</a>
+      <a class="source" aria-label="Clebsch cubic source" title="Read scenes/clebsch.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/clebsch.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=trefoil"><img src="images/trefoil.jpg" width="192" height="128" alt="">Copper trefoil</a>
+      <a class="source" aria-label="Copper trefoil source" title="Read scenes/trefoil.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/trefoil.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=mobius"><img src="images/mobius.jpg" width="192" height="128" alt="">Möbius band</a>
+      <a class="source" aria-label="Möbius band source" title="Read scenes/mobius.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/mobius.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=jade"><img src="images/jade.jpg" width="192" height="128" alt="">Jade cinquefoil</a>
+      <a class="source" aria-label="Jade cinquefoil source" title="Read scenes/jade.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/jade.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=hyperboloid"><img src="images/hyperboloid.jpg" width="192" height="128" alt="">Ruled hyperboloid</a>
+      <a class="source" aria-label="Ruled hyperboloid source" title="Read scenes/hyperboloid.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/hyperboloid.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=dandelin"><img src="images/dandelin.jpg" width="192" height="128" alt="">Dandelin spheres</a>
+      <a class="source" aria-label="Dandelin spheres source" title="Read scenes/dandelin.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/dandelin.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=napkin"><img src="images/napkin.jpg" width="192" height="128" alt="">Napkin rings</a>
+      <a class="source" aria-label="Napkin rings source" title="Read scenes/napkin.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/napkin.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=marble"><img src="images/marble.jpg" width="192" height="128" alt="">Barth sextic</a>
+      <a class="source" aria-label="Barth sextic source" title="Read scenes/marble.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/marble.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=quartic"><img src="images/quartic.jpg" width="192" height="128" alt="">Quartic marble</a>
+      <a class="source" aria-label="Quartic marble source" title="Read scenes/quartic.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/quartic.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=steinmetz"><img src="images/steinmetz.jpg" width="192" height="128" alt="">Steinmetz solid</a>
+      <a class="source" aria-label="Steinmetz solid source" title="Read scenes/steinmetz.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/steinmetz.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=nested"><img src="images/nested.jpg" width="192" height="128" alt="">Nested glass</a>
+      <a class="source" aria-label="Nested glass source" title="Read scenes/nested.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/nested.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=apollonian"><img src="images/apollonian.jpg" width="192" height="128" alt="">Apollonian packing</a>
+      <a class="source" aria-label="Apollonian packing source" title="Read scenes/apollonian.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/apollonian.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=menger"><img src="images/menger.jpg" width="192" height="128" alt="">Menger sponge</a>
+      <a class="source" aria-label="Menger sponge source" title="Read scenes/menger.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/menger.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=pawn"><img src="images/pawn.jpg" width="192" height="128" alt="">Chess pawns</a>
+      <a class="source" aria-label="Chess pawns source" title="Read scenes/pawn.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/pawn.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=espresso"><img src="images/espresso.jpg" width="192" height="128" alt="">Espresso cup</a>
+      <a class="source" aria-label="Espresso cup source" title="Read scenes/espresso.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/espresso.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=negroni"><img src="images/negroni.jpg" width="192" height="128" alt="">Negroni</a>
+      <a class="source" aria-label="Negroni source" title="Read scenes/negroni.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/negroni.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=gin"><img src="images/gin.jpg" width="192" height="128" alt="">Gin bottle</a>
+      <a class="source" aria-label="Gin bottle source" title="Read scenes/gin.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/gin.glsl">&lt;/&gt;</a></li>
+    <li><a href="viewer.html?scene=beer"><img src="images/beer.jpg" width="192" height="128" alt="">Beer and foam</a>
+      <a class="source" aria-label="Beer and foam source" title="Read scenes/beer.glsl" href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/beer.glsl">&lt;/&gt;</a></li>
+  </ul>
+</section>
+<section id="guide">
+  <h2>Using the tracer</h2>
+  <article>
+    <div>
+      <h3>Move the camera</h3>
+      <p>Try the <a href="viewer.html?scene=links">interlocking rings</a>. Drag to orbit, right-drag to pan, and scroll to move closer. Look through the glass at the brass ring behind it.</p>
+      <p>Click the sample count in the lower right to open the camera controls. A smaller field of view magnifies the center. Increase aperture and adjust focus to bring one ring into focus while blurring the other.</p>
+    </div>
+    <div>
+      <h3>Let the image settle</h3>
+      <p>Each frame traces another random path from every pixel. The counter shows samples per pixel (spp). Leave the camera still and the grain fades as the samples average together.</p>
+      <p>Moving the camera or changing the lens restarts the average. You can adjust exposure at any time. Choose <strong>Save PNG</strong> to save the current image without the controls.</p>
+    </div>
+  </article>
+</section>
+<section id="write">
+  <h2>Write a scene</h2>
+  <article>
+    <div>
+      <h3>Start with an equation</h3>
+      <p>The <a href="viewer.html?scene=formula">saddle</a> is the graph of <i>y = x² − z²</i>. Move everything to one side and the surface is the set of points where <i>F(x, y, z) = 0</i>.</p>
+      <pre>float F(float x, float y, float z){
+    return y - x*x + z*z;
+}</pre>
+      <p>The rest of <a href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/scenes/formula.glsl">formula.glsl</a> estimates the gradient from nearby values. The distance to the plane given by the linear approximation is |F| / ‖∇F‖. This works best on smooth surfaces and can miss detail near singularities.</p>
+    </div>
+    <div>
+      <h3>Try your own</h3>
+      <p><a href="https://github.com/stevejtrettel/ElementaryTracer/archive/refs/heads/main.zip">Download the source</a> and unzip it. In a terminal, open the folder containing <code>viewer.html</code> and start a local server with Python 3.</p>
+      <pre>python3 -m http.server 8000 --bind 127.0.0.1</pre>
+      <p>Copy <code>scenes/formula.glsl</code> to <code>scenes/wave.glsl</code>. Replace the return line in <code>F</code> with this one.</p>
+      <pre>return y - 0.3*sin(5.0*x)*cos(5.0*z);</pre>
+      <p>Save and open <a href="http://127.0.0.1:8000/viewer.html?scene=wave">your local wave</a>. Try changing the frequencies and reload. The viewer needs WebGL 2 with floating-point render targets.</p>
+    </div>
+  </article>
+  <article>
+    <div>
+      <h3>Combine shapes</h3>
+      <p>For a solid, describe each point by its signed distance to the boundary. Negative values lie inside. The smaller of two distances gives a union and the larger gives an intersection.</p>
+      <p>In the <a href="viewer.html?scene=steinmetz">Steinmetz solid</a>, each cylinder has radius <i>r</i>. A point lies inside both exactly when the larger value is negative.</p>
+    </div>
+    <div>
+      <pre>float alongX = length(p.yz) - r;
+float alongZ = length(p.xy) - r;
+return max(alongX, alongZ);</pre>
+      <p>Each scene pairs a geometry function, <code>sdfOf</code>, with a material function, <code>materialOf</code>. The <a href="https://github.com/stevejtrettel/ElementaryTracer#write-a-scene">scene guide</a> covers the built-in shapes, colors, glass and scattering.</p>
+    </div>
+  </article>
+</section>
+</main>
+<footer>
+  <span>Elementary Tracer · Steve Trettel</span>
+  <a href="https://github.com/stevejtrettel/PathTracer">Original PathTracer ↗</a>
+  <a href="#scenes">Back to scenes ↑</a>
+</footer>
 </html>

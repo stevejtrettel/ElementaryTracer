@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.055, 0.085, 0.145)
+
 // Inverse stereographic projection from R³ to the unit S³.
 vec4 lift(vec3 p){
     float r2 = dot(p,p);

@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.22, 0.175, 0.12)
+
 // A cinquefoil winds twice around the axis and five times around the tube.
 vec3 cinquefoil(float t){
     float r = 1.02 + 0.31*cos(5.*t);

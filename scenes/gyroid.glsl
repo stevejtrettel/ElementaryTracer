@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.08, 0.115, 0.12)
+
 // Give the gyroid a wall thickness and trim it to a sphere.
 struct Gyroid {
     float radius;

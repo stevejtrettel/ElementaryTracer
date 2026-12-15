@@ -2,7 +2,7 @@
 
 A small, readable path tracer for mathematicians.
 
-[Explore the scenes](https://stevejtrettel.github.io/ElementaryTracer/) or [learn to draw a surface](https://stevejtrettel.github.io/ElementaryTracer/#write).
+[Explore the scenes](https://stevejtrettel.github.io/ElementaryTracer/), [read the documentation](https://stevejtrettel.github.io/ElementaryTracer/documentation.html) or [learn to draw a surface](https://stevejtrettel.github.io/ElementaryTracer/#write).
 
 Elementary Tracer grew out of [PathTracer](https://github.com/stevejtrettel/PathTracer),
 a project I started in 2020. Each scene is a single hand-written GLSL file.
@@ -121,7 +121,6 @@ Each source file contains the geometry and materials for one scene.
 | [Clebsch cubic](http://localhost:8000/?scene=clebsch) | Write the cubic in symmetric polynomials and estimate distance using its gradient. | [GLSL](scenes/clebsch.glsl) |
 | [Menger sponge](http://localhost:8000/?scene=menger) | Repeat three perpendicular square tunnels at three scales. | [GLSL](scenes/menger.glsl) |
 | [Apollonian packing](http://localhost:8000/?scene=apollonian) | Start with four tangent balls and fill the gaps twice, giving 29 spheres. | [GLSL](scenes/apollonian.glsl) |
-| [Beer and foam](http://localhost:8000/?scene=beer) | Share a boundary between absorbing amber liquid and a scattering foam head. | [GLSL](scenes/beer.glsl) |
 | [Double-walled espresso cup](http://localhost:8000/?scene=espresso) | Cut a sealed air gap between the coffee bowl and the outer glass. | [GLSL](scenes/espresso.glsl) |
 | [Chess pawns](http://localhost:8000/?scene=pawn) | Turn a profile of circular arcs and straight segments, then finish two copies in different lacquers. | [GLSL](scenes/pawn.glsl) |
 

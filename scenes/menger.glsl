@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.095, 0.125, 0.155)
+
 // Split a cube into 27 smaller cubes. Remove the center and six face centers.
 // Repeat the same three square tunnels in every remaining cube.
 float menger(vec3 p){

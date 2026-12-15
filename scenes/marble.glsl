@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.115, 0.145, 0.2)
+
 // Barth's sextic in the affine chart w = 1.
 // Subtract a radial term from the product of three quadratics.
 float barth(vec3 p){

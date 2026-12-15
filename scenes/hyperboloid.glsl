@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.055, 0.065, 0.1)
+
 // Join points on two circles by straight rods, twisting one end by ±120°.
 // Halfway up each chord the radius is R cos(60°), independent of the rod.
 const float R = 1.48;

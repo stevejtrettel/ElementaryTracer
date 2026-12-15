@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation · Elementary Tracer</title>
+<meta name="description" content="How to write a GLSL scene, combine signed distance functions and choose materials in Elementary Tracer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono&amp;display=swap">
+<link rel="stylesheet" href="site.css">
+<body class="docs">
+<nav>
+  <a href="./">Elementary Tracer</a>
+  <a href="./#scenes">Scenes</a>
+  <a href="viewer.html?scene=formula&amp;edit">Edit a formula</a>
+  <a href="https://github.com/stevejtrettel/ElementaryTracer">GitHub <b>↗</b></a>
+</nav>
+<main>
+  <h1 id="top">Documentation</h1>
+  <p>A scene answers two questions. Where is the surface? What happens when light reaches it? You write one GLSL function for each. The tracer supplies the camera, room and lights.</p>
+  <aside aria-label="Contents">
+    <a href="#scene">A complete scene</a>
+    <a href="#geometry">Built-in SDFs</a>
+    <a href="#implicit">Equations</a>
+    <a href="#materials">Materials</a>
+    <a href="#room">Room color</a>
+  </aside>
+
+  <section id="scene">
+    <h2>A complete scene</h2>
+    <p>Open the <a href="viewer.html?edit">three balls in the editor</a>. Replace the entire file with the code below and press <strong>Run</strong>. You should see one red ball resting on the floor.</p>
+    <pre id="example"><code>const int N_OBJ = 1;
+
+float sdfOf(int id, vec3 p){
+    vec3 center = vec3(0., 1., 0.);
+    return sphere(p - center, 1.);
+}
+
+Material materialOf(int id){
+    Material m = white;
+    m.diffuse = vec3(0.75, 0.09, 0.035);
+    return m;
+}</code></pre>
+    <p>The floor is at <i>y = 0</i>. The ball has radius 1, so its center is one unit above the floor. Subtracting the center expresses the point <code>p</code> in the ball’s own coordinates.</p>
+    <p>With one object, <code>id</code> is always zero. For several objects, set <code>N_OBJ</code> to their count and use the same integers from 0 through <code>N_OBJ - 1</code> in both functions. List nested objects from the inside out. In the <a href="viewer.html?scene=marble&amp;edit">Barth marble</a>, the gold surface comes before the glass.</p>
+    <p>GLSL writes a triple as <code>vec3(x,y,z)</code>. The pair <code>p.xz</code> means (x,z). Write powers explicitly, for example <code>x*x</code> for x², and use decimal points for real constants.</p>
+  </section>
+
+  <section id="geometry">
+    <h2>Built-in signed distance functions</h2>
+    <p>A signed distance function (SDF) gives the distance to the nearest boundary, with a minus sign inside. For a ball of radius <i>r</i> centered at the origin, the function is ‖<i>p</i>‖ − <i>r</i>. Its zero set is the sphere.</p>
+    <p>These six functions are available in every scene. Each example below can go on the right side of a <code>return</code> statement. Coordinates are local to the shape.</p>
+    <dl>
+      <dt>sphere(p, radius)</dt>
+      <dd>A ball centered at the origin. <code>sphere(p, 1.)</code> is the unit ball.</dd>
+      <dt>torus(p, majorRadius, minorRadius)</dt>
+      <dd>A tube around a circle in the xy plane. The axis is z. In <code>torus(p, 1., 0.2)</code>, the central circle has radius 1 and the tube has radius 0.2. Use <code>p.xzy</code> to lay the ring flat.</dd>
+      <dt>box(p, halfSize)</dt>
+      <dd>An axis-aligned box centered at the origin. <code>box(p, vec3(1., 0.5, 0.25))</code> has full side lengths 2, 1 and 0.5.</dd>
+      <dt>cylinder(p, radius, halfHeight)</dt>
+      <dd>A cylinder with flat caps, centered on the y axis. <code>cylinder(p, 0.6, 1.)</code> runs from y = −1 to y = 1.</dd>
+      <dt>capsule(p, a, b, radius)</dt>
+      <dd>All points within the given radius of the segment from <code>a</code> to <code>b</code>. For example, <code>capsule(p, vec3(0.), vec3(1., 1., 0.), 0.1)</code> makes a rod with hemispherical ends. When the endpoints coincide it becomes a ball.</dd>
+      <dt>plane(p, unitNormal)</dt>
+      <dd>The signed distance to a plane through the origin is the dot product with a unit normal. <code>plane(p, vec3(0., 1., 0.))</code> returns y, so the lower half-space is inside. Normalize any other normal first.</dd>
+    </dl>
+    <h3>Move, turn and scale</h3>
+    <p>Transform the point before measuring distance. For a shape with distance function <i>d</i>, use <code>d(p - center)</code> to translate it and <code>s * d(p / s)</code> to scale it by a positive factor <i>s</i>. The outer factor converts the distance back to world units. To rotate the shape, apply the inverse rotation to <code>p</code>.</p>
+    <h3>Combine solids</h3>
+    <p>Suppose <i>a</i> and <i>b</i> are signed distances at the same point. For the point to lie inside both solids, even the larger value must be negative. This gives a simple rule for intersection.</p>
+    <pre>min(a, b)    // union         inside either solid
+max(a, b)    // intersection  inside both solids
+max(a, -b)   // difference    inside A and outside B</pre>
+    <div class="examples">
+      <a href="viewer.html?scene=csg&amp;edit"><img src="images/csg.jpg" alt="Union, intersection and difference of two balls">Two balls, three ways</a>
+      <a href="viewer.html?scene=drilled&amp;edit"><img src="images/drilled.jpg" alt="Green cube with three holes">Drilled cube</a>
+      <a href="viewer.html?scene=trefoil&amp;edit"><img src="images/trefoil.jpg" alt="Copper tube following a knotted curve">Capsules on a curve</a>
+    </div>
+    <p>These operations preserve the inside and outside tests. The magnitude can underestimate the true distance near a join. That is fine for marching a ray. A shorter step takes more work, while an overestimate can skip the surface.</p>
+  </section>
+
+  <section id="implicit">
+    <h2>Drawing an equation</h2>
+    <p>The <a href="viewer.html?scene=formula&amp;edit">formula editor</a> draws the zero set of <i>F(x,y,z)</i> inside a ball. To graph <i>y = g(x,z)</i>, return <i>y − g(x,z)</i>. For example, this gives a saddle.</p>
+    <pre>float F(float x, float y, float z){
+    return y - x*x + z*z;
+}</pre>
+    <p>Multiplying <i>F</i> by 100 leaves its zero set unchanged but multiplies its values by 100. This is why the tracer needs a distance estimate. The example estimates the gradient by centered differences, then uses the distance to the zero plane of the linear approximation, |F| / ‖∇F‖. It halves and caps the step. Fine features and points where the gradient vanishes can still cause trouble.</p>
+    <p>If ‖∇F‖ ≤ L throughout the region, the mean value theorem gives a safe lower bound |F| / L. The <a href="viewer.html?scene=gyroid&amp;edit">gyroid</a> uses this approach. The <a href="viewer.html?scene=clebsch&amp;edit">Clebsch cubic</a> evaluates its gradient by hand.</p>
+    <h3>Sheets and solids</h3>
+    <p>The saddle is a two-sided sheet. Its distance is unsigned and the same medium touches both sides. The template tells the tracer this with <code>#define SCENE_SHEETS</code> and <code>isSheet(id)</code>. For glass with absorption or internal scattering, start with a closed solid and a negative interior, as in the complete scene above.</p>
+  </section>
+
+  <section id="materials">
+    <h2>The material model</h2>
+    <p>Start with <code>Material m = white;</code> and change only the fields you need. Each object has a constant surface finish and a uniform interior. Colors are linear RGB triples. A single number in <code>vec3(1.)</code> fills all three channels.</p>
+    <figure>
+      <a href="viewer.html?edit"><img src="images/root.jpg" alt="Three spheres with red paint, gold and green glass"></a>
+      <figcaption><a href="viewer.html?edit">Three balls</a> uses the same geometry for red paint, gold and tinted glass. Try changing the finish while keeping the camera fixed.</figcaption>
+    </figure>
+    <h3>At the surface</h3>
+    <p>At a hit, the tracer adds any emitted light and chooses one of three paths. The ray can reflect like a mirror, pass through the surface, or scatter diffusely. The following values are the defaults in <code>white</code>.</p>
+    <dl>
+      <dt>diffuse <small>= vec3(1.)</small></dt>
+      <dd>Tints both diffuse and transmitted light. For colored glass, leave this white and use <code>absorb</code> so the color depends on thickness.</dd>
+      <dt>specular <small>= vec3(1.)</small></dt>
+      <dd>Tints the mirror reflection. Reflections approach white at grazing angles. Give a metal its color here.</dd>
+      <dt>gloss <small>= 0.</small></dt>
+      <dd>Raises the probability of a mirror reflection. At zero the indices of refraction determine the Fresnel reflection. At one every ray reflects.</dd>
+      <dt>roughness <small>= 0.</small></dt>
+      <dd>Changes the direction of reflection and refraction. Zero gives a sharp image. Increasing the value toward one blends the ideal direction with a random direction on the corresponding side of the surface.</dd>
+      <dt>transmit <small>= 0.</small></dt>
+      <dd>The fraction of light left after reflection that passes into the next medium. Zero gives an opaque surface. One allows all unreflected light through.</dd>
+      <dt>emit <small>= vec3(0.)</small></dt>
+      <dd>Light added whenever a path hits the surface. Values can exceed one. Small, bright emitters may take many samples to resolve.</dd>
+    </dl>
+    <h3>How the probabilities fit together</h3>
+    <p>Write <i>F</i> for the tracer’s Fresnel approximation, <i>g</i> for gloss and <i>t</i> for transmission. For an ordinary crossing, the three probabilities sum to one.</p>
+    <pre>Reflection     R = g + (1 − g) F
+Transmission   T = (1 − R) t
+Diffuse        D = (1 − R) (1 − t)</pre>
+    <p>At normal incidence, <i>F = ((n₁ − n₂)/(n₁ + n₂))²</i>. For air and clear glass with indices 1 and 1.5, about 4% of paths reflect even when gloss is zero. At oblique angles the tracer uses Schlick’s approximation. Beyond the critical angle no ray transmits. For clear glass all rays then reflect.</p>
+    <h3>Inside a solid</h3>
+    <dl>
+      <dt>ior <small>= 1.</small></dt>
+      <dd>Positive index of refraction. The ratio of indices on the two sides determines bending by Snell’s law and affects reflection. Try 1.33 for water and 1.5 for glass.</dd>
+      <dt>absorb <small>= vec3(0.)</small></dt>
+      <dd>Nonnegative absorption coefficients per unit distance. Over a distance <i>d</i>, each channel retains the fraction exp(−<i>a d</i>). Increasing the red coefficient removes more red light.</dd>
+      <dt>volumeEmit <small>= vec3(0.)</small></dt>
+      <dd>Light emitted per unit length inside the material. With no absorption it grows in proportion to distance. Otherwise the tracer integrates emission with attenuation along the segment.</dd>
+      <dt>meanFreePath <small>= 0.</small></dt>
+      <dd>Zero disables internal scattering. A positive value sets the mean of the exponential distribution of distances between scattering events. Shorter paths give more frequent scattering.</dd>
+      <dt>scatter <small>= 1.</small></dt>
+      <dd>Controls the change in direction at each internal scattering event. Zero keeps the incoming direction and one chooses a uniformly random direction. This only matters when <code>meanFreePath</code> is positive.</dd>
+    </dl>
+    <h3>Try three finishes</h3>
+    <p>In the <a href="#scene">red ball example</a>, replace the line that sets <code>m.diffuse</code> with one of these blocks. Keep the line that initializes <code>m</code> and the final <code>return m;</code>.</p>
+    <pre class="finish"><code>// Polished gold
+m.specular = vec3(1., 0.766, 0.336);
+m.gloss = 1.;
+m.roughness = 0.04;</code></pre>
+    <pre class="finish"><code>// Green glass
+m.transmit = 1.;
+m.ior = 1.5;
+m.absorb = vec3(0.95, 0.07, 0.35);</code></pre>
+    <pre class="finish"><code>// Translucent jade
+m.transmit = 0.79;
+m.ior = 1.56;
+m.diffuse = vec3(0.16, 0.56, 0.34);
+m.roughness = 0.105;
+m.absorb = vec3(3.2, 0.26, 0.95);
+m.meanFreePath = 0.14;
+m.scatter = 0.8;</code></pre>
+    <div class="examples">
+      <a href="viewer.html?scene=hopf&amp;edit"><img src="images/hopf.jpg" alt="Linked circles in two metals">Reflection</a>
+      <a href="viewer.html?scene=steinmetz&amp;edit"><img src="images/steinmetz.jpg" alt="Green glass Steinmetz solid">Absorption</a>
+      <a href="viewer.html?scene=jade&amp;edit"><img src="images/jade.jpg" alt="Translucent green knot">Scattering</a>
+    </div>
+    <p>Scaling the geometry changes how far light travels. To preserve the same optical thickness after scaling by <i>s</i>, divide <code>absorb</code> by <i>s</i> and multiply <code>meanFreePath</code> by <i>s</i>.</p>
+  </section>
+  <section id="room">
+    <h2>Room color</h2>
+    <p>The floor, walls and ceiling form one matte room. Two spherical lights illuminate it. To change the room from the default muted blue to warm clay, put this line at the top of your scene.</p>
+    <pre>#define ROOM_COLOR vec3(0.18, 0.105, 0.075)</pre>
+    <p>The components are linear RGB reflectances between zero and one. The room also appears in reflections and colors the light that bounces onto your object. Try changing the room in the <a href="viewer.html?scene=drilled&amp;edit">drilled cube</a> and watch the shadows.</p>
+  </section>
+</main>
+<footer>
+  <a href="./">Elementary Tracer</a>
+  <a href="https://github.com/stevejtrettel/ElementaryTracer/blob/main/tracer.glsl">Read the tracer ↗</a>
+  <a href="#top">Back to top ↑</a>
+</footer>
+</body>
+</html>

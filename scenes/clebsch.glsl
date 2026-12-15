@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.12, 0.085, 0.125)
+
 // Clebsch's diagonal cubic in the affine coordinates of the original tracer.
 // Write the symmetric equation using the elementary symmetric polynomials.
 float clebsch(vec3 p){

@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.21, 0.19, 0.16)
+
 // Negroni, December 2020. The thick glass and the liquid share one wall.
 const float radius = 1.;
 const float halfHeight = 1.;

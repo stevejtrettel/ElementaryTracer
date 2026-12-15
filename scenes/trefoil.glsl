@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.055, 0.13, 0.14)
+
 // The first two harmonics draw three loops in the xy plane.
 // The third harmonic lifts alternating strands over the crossings.
 vec3 knot(float t){

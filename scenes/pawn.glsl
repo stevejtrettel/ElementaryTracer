@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.21, 0.155, 0.12)
+
 // A turned pawn. Every piece of the profile is a line or a circular arc.
 float pawn(vec3 p){
     float foot = cylinder(p - vec3(0., 0.13, 0.), 0.75, 0.04) - 0.09;

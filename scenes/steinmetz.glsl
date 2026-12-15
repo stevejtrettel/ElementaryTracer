@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.25, 0.215, 0.175)
+
 // Two perpendicular cylinders. At each height their intersection is a square.
 const float r = 1.22;
 

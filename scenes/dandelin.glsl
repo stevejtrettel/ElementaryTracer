@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.085, 0.1, 0.16)
+
 // Measure depth down the axis from the apex. At depth h, the distance
 // from the axis to a generator is h sin(angle), the sphere's radius.
 const float sine = 0.45;

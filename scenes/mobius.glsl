@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.155, 0.095, 0.08)
+
 // Sweep a rounded rectangle around a circle in the xy plane.
 const float radius = 1.12;
 const float halfWidth = 0.44;

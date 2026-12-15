@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.18, 0.135, 0.105)
+
 // A rounded cup with a second hollow region sealed between the two walls.
 // Revolve a rectangle with rounded bottom corners about the y axis.
 float vessel(vec3 p, float radius, float bottom, float top, float rounding){

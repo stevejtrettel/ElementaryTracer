@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.275, 0.275, 0.26)
+
 // Two hollow glass boxes and a solid amber ball, separated by air.
 // Taking |d| thickens a rounded cube on both sides of its surface.
 float shell(vec3 p, float size){

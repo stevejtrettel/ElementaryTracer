@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.08, 0.115, 0.165)
+
 // The same two balls, combined three ways from left to right.
 const int UNION = 0;
 const int INTERSECTION = 1;

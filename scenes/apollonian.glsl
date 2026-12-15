@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.06, 0.09, 0.135)
+
 // A sphere with center c and curvature b = 1/r is stored as (b*c, b).
 // The enclosing sphere has negative curvature.
 float ballDistance(vec3 p, vec4 s){

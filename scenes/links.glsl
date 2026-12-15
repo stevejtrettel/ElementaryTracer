@@ -1,3 +1,5 @@
+#define ROOM_COLOR vec3(0.11, 0.14, 0.17)
+
 // A Hopf link made by thickening two circles of radius R into tubes of radius r.
 // The circles lie in perpendicular planes meeting along a line parallel to x.
 const float radius = 1.38;  // R

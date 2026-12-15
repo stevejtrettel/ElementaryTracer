@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elementary Tracer</title>
+<style>
+  body { margin: 0; background: #15191e; color: white; font: 14px system-ui; }
+  canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; cursor: grab; }
+  details, pre { position: fixed; bottom: 12px; right: 12px; background: #141820ed;
+    border-radius: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  details[open] { left: 12px; }
+  summary { list-style: none; cursor: pointer; padding: 0 10px; line-height: 34px; border-radius: 8px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: ""; display: inline-block; width: 6px; height: 6px;
+    margin: 0 1px 0 10px; border: solid #b9cde1; border-width: 1.5px 1.5px 0 0; transform: rotate(-45deg); }
+  details[open] summary { position: absolute; right: 0; bottom: 0; }
+  details[open] summary::after { transform: translateY(-3px) rotate(135deg); }
+  summary:hover, button:hover { background: #ffffff16; }
+  section { display: grid; grid-template-columns: repeat(4, 1fr) auto;
+    align-items: center; gap: 16px; padding: 5px 114px 5px 12px; }
+  label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  label span { min-width: 4ch; text-align: right; color: #b9cde1; }
+  #aperture + span { min-width: 6ch; }
+  input { appearance: none; flex: 1; width: 0; height: 22px; margin: 0;
+    background: linear-gradient(#687483, #687483) center / 100% 2px no-repeat; cursor: pointer; }
+  input::-webkit-slider-thumb { appearance: none; width: 11px; height: 11px; border-radius: 50%; background: #e1ecfa; }
+  input::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: #e1ecfa; }
+  button { font: inherit; background: transparent; color: inherit; cursor: pointer;
+    padding: 0 8px; height: 24px; border-radius: 5px; border: 1px solid #687483; }
+  @media (max-width: 840px) {
+    section { grid-template-columns: 1fr 1fr; gap: 2px 16px; padding: 6px 10px 5px; }
+    button { justify-self: start; }
+  }
+  @media (min-width: 480px) and (max-width: 840px) {
+    section { grid-template-columns: 1fr 1fr 94px; }
+    button { grid-area: 1 / 3; justify-self: center; }
+    details[open] summary { width: 114px; padding: 0; text-align: center; line-height: 28px; }
+  }
+  @media (max-width: 400px) {
+    section { grid-template-columns: 1fr; }
+    label { display: grid; grid-template-columns: 54px 1fr 6ch; }
+    input { width: 100%; }
+  }
+  pre { padding: 12px; white-space: pre-wrap; max-width: 85vw; max-height: 85vh; overflow: auto; }
+</style>
+<canvas></canvas>
+<details>
+  <summary aria-label="Camera controls and Save PNG" title="Camera controls and Save PNG"><output>0 spp</output></summary>
+  <section>
+    <label>FOV (°) <input id="fov" type="range" min="1" max="160" value="40"><span aria-hidden="true"></span></label>
+    <label>Aperture <input id="aperture" type="range" min="0" max="0.3" step="0.0005" value="0"><span aria-hidden="true"></span></label>
+    <label>Focus <input id="focalLength" type="range" min="0.01" max="40" step="0.01" value="10.44"><span aria-hidden="true"></span></label>
+    <label>Exposure <input id="exposure" type="range" min="0" max="2" step="0.01" value="1"><span aria-hidden="true"></span></label>
+    <button>Save PNG</button>
+  </section>
+</details>
+<script type="module" src="main.js"></script>
+</html>

@@ -1,0 +1,140 @@
+import { camera } from './camera.js'
+
+const canvas = document.querySelector('canvas')
+const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true })
+const counter = document.querySelector('output')
+
+async function source(file) {
+    const response = await fetch(file)
+    if (!response.ok) throw Error(file + ' ' + response.statusText)
+    return response.text()
+}
+
+// One triangle covers the screen. Each fragment shades one pixel.
+function program(fragment) {
+    const vertex = `#version 300 es
+        void main(){
+            vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.);
+            gl_Position = vec4(p, 0., 1.);
+        }`
+    const id = gl.createProgram()
+    for (const [type, code] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+        const shader = gl.createShader(type)
+        gl.shaderSource(shader, code)
+        gl.compileShader(shader)
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
+            throw Error(gl.getShaderInfoLog(shader))
+        gl.attachShader(id, shader)
+    }
+    gl.linkProgram(id)
+    if (!gl.getProgramParameter(id, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(id))
+    return id
+}
+
+// Keep the running average in linear light. Tone map only for display.
+const displayShader = `#version 300 es
+    precision highp float;
+    uniform highp sampler2D image;
+    uniform float exposure;
+    out vec4 color;
+    void main(){
+        vec3 x = exposure * texelFetch(image, ivec2(gl_FragCoord.xy), 0).rgb;
+        // ACES filmic fit by Krzysztof Narkowicz
+        vec3 mapped = (x*(2.51*x + 0.03)) / (x*(2.43*x + 0.59) + 0.14);
+        color = vec4(pow(clamp(mapped, 0., 1.), vec3(1./2.2)), 1.);
+    }`
+
+function target() {
+    const texture = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+    const buffer = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, buffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
+    return { texture, buffer }
+}
+
+function draw(shader, texture, buffer) {
+    gl.useProgram(shader)
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, buffer)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+}
+
+async function start() {
+    if (!gl?.getExtension('EXT_color_buffer_float'))
+        throw Error('Elementary Tracer needs WebGL2 with floating-point render targets.')
+
+    const tracer = await source('tracer.glsl')
+    const name = new URLSearchParams(location.search).get('scene')
+    if (name && !/^[a-zA-Z0-9_-]+$/.test(name)) throw Error('Invalid scene name')
+    const scene = await source(name ? 'scenes/' + name + '/scene.glsl' : 'scene.glsl')
+    const trace = program(tracer.replace('#pragma scene', () => '\n#line 1 1\n' + scene + '\n#line 1 2\n'))
+    const display = program(displayShader)
+    const uniform = name => gl.getUniformLocation(trace, name)
+    const sampleNumber = uniform('sampleNumber')
+    const eye = uniform('location')
+    const facing = uniform('facing')
+
+    let previous = target(), next = target()
+    let samples = 0
+    const reset = () => { samples = 0 }
+    camera(canvas, (position, rotation) => {
+        gl.useProgram(trace)
+        gl.uniform3fv(eye, position)
+        gl.uniformMatrix3fv(facing, false, rotation)
+        reset()
+    })
+
+    function resize() {
+        canvas.width = canvas.clientWidth
+        canvas.height = canvas.clientHeight
+        gl.viewport(0, 0, canvas.width, canvas.height)
+        gl.useProgram(trace)
+        gl.uniform2f(uniform('iResolution'), canvas.width, canvas.height)
+        for (const { texture } of [previous, next]) {
+            gl.bindTexture(gl.TEXTURE_2D, texture)
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, canvas.width, canvas.height,
+                0, gl.RGBA, gl.FLOAT, null)
+        }
+        reset()
+    }
+    window.onresize = resize
+    resize()
+
+    for (const input of document.querySelectorAll('input')) {
+        const shader = input.id === 'exposure' ? display : trace
+        const location = gl.getUniformLocation(shader, input.id)
+        input.oninput = () => {
+            input.nextElementSibling.textContent = input.value
+            gl.useProgram(shader)
+            gl.uniform1f(location, input.valueAsNumber)
+            if (shader === trace) reset()
+        }
+        input.oninput()
+    }
+
+    document.querySelector('button').onclick = () => {
+        const link = document.createElement('a')
+        link.download = 'scene.png'
+        link.href = canvas.toDataURL()
+        link.click()
+    }
+
+    function frame() {
+        gl.useProgram(trace)
+        gl.uniform1f(sampleNumber, ++samples)
+
+        draw(trace, previous.texture, next.buffer)
+        draw(display, next.texture, null)
+        ;[previous, next] = [next, previous]
+        counter.value = samples + ' spp'
+        requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+}
+
+start().catch(error => {
+    document.body.appendChild(document.createElement('pre')).textContent = error.message
+})

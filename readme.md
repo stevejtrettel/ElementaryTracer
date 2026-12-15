@@ -9,7 +9,13 @@ a project I started in 2020. Each scene is a single hand-written GLSL file.
 
 ## Try a scene in your browser
 
-On the [homepage](https://stevejtrettel.github.io/ElementaryTracer/), choose
+Open the [saddle](https://stevejtrettel.github.io/ElementaryTracer/viewer.html?scene=formula),
+click the sample count, and choose **GLSL**. Edit the first function and
+press **Run**, Ctrl+Enter or ⌘Enter. A successful edit restarts sampling
+from the same camera. If compilation fails, the previous render continues.
+Choose **Download GLSL** to keep your edits before leaving or reloading.
+
+Prefer your own text editor? On the [homepage](https://stevejtrettel.github.io/ElementaryTracer/), choose
 **Download template**. Edit the first function in `formula.glsl`, save it,
 then choose **Run GLSL** or drop the file on the homepage. Your browser
 keeps the selected copy in this tab. Select it again after each edit.
@@ -28,7 +34,7 @@ terminal to stop the server. No npm install or build step is needed.
 Both methods require WebGL2 and `EXT_color_buffer_float`.
 
 Open a scene from the homepage. Drag to orbit, right-drag to pan and scroll to dolly. Click the sample count
-in the lower right to open the camera sliders. Choose **GLSL** to read the current scene or **Save PNG** to save the image.
+in the lower right to open the camera sliders. Choose **GLSL** to edit the current scene or **Save PNG** to save the image.
 
 Each frame adds one sample per pixel (spp). Moving the camera or changing
 the lens starts the average over. Exposure changes only the display.

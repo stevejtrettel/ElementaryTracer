@@ -142,7 +142,7 @@
     <div>
       <h3>Move the camera</h3>
       <p>Try the <a href="viewer.html?scene=links">interlocking rings</a>. Drag to orbit, right-drag to pan, and scroll to move closer. Look through the glass at the brass ring behind it.</p>
-      <p>Click the sample count in the lower right to open the camera controls. Choose <strong>GLSL</strong> to read the current scene without interrupting the render. A smaller field of view magnifies the center. Increase aperture and adjust focus to bring one ring into focus while blurring the other.</p>
+      <p>Click the sample count in the lower right to open the camera controls. Choose <strong>GLSL</strong> to edit the scene while it renders. A smaller field of view magnifies the center. Increase aperture and adjust focus to bring one ring into focus while blurring the other.</p>
     </div>
     <div>
       <h3>Let the image settle</h3>
@@ -155,12 +155,13 @@
   <h2>Write a scene</h2>
   <article>
     <h3>Try it in your browser</h3>
-    <p>Download <code>formula.glsl</code> and open it in a text editor. Edit the first function, save the file, then choose <strong>Run GLSL</strong> or drop the file on this page. Your browser reads it locally. There’s nothing to install or upload.</p>
+    <p>Open the <a href="viewer.html?scene=formula">saddle</a>, click the sample count, and choose <strong>GLSL</strong>. Edit the first function and press <strong>Run</strong> or use Ctrl+Enter (⌘Enter on Mac). The camera stays in place. If the shader fails to compile, the previous version keeps rendering.</p>
+    <p>Use <strong>Download GLSL</strong> to keep your edits before reloading or leaving the viewer.</p>
     <div class="actions">
       <a href="scenes/formula.glsl" download>Download template</a>
       <button type="button">Run GLSL</button>
     </div>
-    <p>After each edit, come back and select the file again. The viewer runs the copy you selected. It expects an Elementary Tracer scene with <code>sdfOf</code> and <code>materialOf</code>.</p>
+    <p>To work in your own text editor, download the template. Choose <strong>Run GLSL</strong> or drop the edited file on this page to open it. Your browser reads the file locally.</p>
   </article>
   <article>
     <div>

@@ -22,12 +22,20 @@ function program(fragment) {
         const shader = gl.createShader(type)
         gl.shaderSource(shader, code)
         gl.compileShader(shader)
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-            throw Error(gl.getShaderInfoLog(shader))
         gl.attachShader(id, shader)
+        gl.deleteShader(shader) // The program keeps it alive until we replace the scene.
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+            const message = gl.getShaderInfoLog(shader)
+            gl.deleteProgram(id)
+            throw Error(message)
+        }
     }
     gl.linkProgram(id)
-    if (!gl.getProgramParameter(id, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(id))
+    if (!gl.getProgramParameter(id, gl.LINK_STATUS)) {
+        const message = gl.getProgramInfoLog(id)
+        gl.deleteProgram(id)
+        throw Error(message)
+    }
     return id
 }
 
@@ -74,72 +82,110 @@ async function start() {
         ? sessionStorage.getItem('ElementaryTracer.scene')
         : await source(name ? `scenes/${name}.glsl` : 'scene.glsl')
     if (!scene) throw Error('Choose a scene file on the homepage to run it in this tab.')
-    document.querySelector('dialog code').textContent = scene
-    document.querySelector('#source').onclick = () => document.querySelector('dialog').showModal()
 
-    const trace = program(tracer.replace('#pragma scene', () => '\n#line 1 1\n' + scene + '\n#line 1 2\n'))
+    const dialog = document.querySelector('dialog')
+    const editor = document.querySelector('textarea')
+    const errors = document.querySelector('#errors')
+    editor.value = scene
+    document.querySelector('#source').onclick = () => dialog.showModal()
+    document.querySelector('#run').onclick = run
+    editor.onkeydown = event => {
+        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+            event.preventDefault()
+            run()
+        }
+    }
+
     const display = program(displayShader)
-    const uniform = name => gl.getUniformLocation(trace, name)
-    const sampleNumber = uniform('sampleNumber')
-    const eye = uniform('location')
-    const facing = uniform('facing')
-
+    let trace, sampleNumber, eye, facing
     let previous = target(), next = target()
     let samples = 0
-    const reset = () => { samples = 0 }
+    const uniform = name => gl.getUniformLocation(trace, name)
+
+    function run() {
+        // Keep the current program and its accumulated image if compilation fails.
+        let replacement
+        try {
+            const code = '\n#line 1 1\n' + editor.value + '\n#line 1 2\n'
+            replacement = program(tracer.replace('#pragma scene', () => code))
+        } catch (error) {
+            errors.textContent = error.message
+            if (!dialog.open) dialog.showModal()
+            return
+        }
+        if (trace) gl.deleteProgram(trace)
+        else requestAnimationFrame(frame)
+        trace = replacement
+        sampleNumber = uniform('sampleNumber')
+        samples = 0
+        errors.textContent = ''
+        dialog.close()
+    }
+
     camera(canvas, (position, rotation) => {
-        gl.useProgram(trace)
-        gl.uniform3fv(eye, position)
-        gl.uniformMatrix3fv(facing, false, rotation)
-        reset()
+        eye = position
+        facing = rotation
+        samples = 0
     })
 
     function resize() {
         canvas.width = canvas.clientWidth
         canvas.height = canvas.clientHeight
         gl.viewport(0, 0, canvas.width, canvas.height)
-        gl.useProgram(trace)
-        gl.uniform2f(uniform('iResolution'), canvas.width, canvas.height)
         for (const { texture } of [previous, next]) {
             gl.bindTexture(gl.TEXTURE_2D, texture)
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, canvas.width, canvas.height,
                 0, gl.RGBA, gl.FLOAT, null)
         }
-        reset()
+        samples = 0
     }
     window.onresize = resize
     resize()
 
-    for (const input of document.querySelectorAll('input')) {
-        const shader = input.id === 'exposure' ? display : trace
-        const location = gl.getUniformLocation(shader, input.id)
+    const sliders = document.querySelectorAll('input')
+    for (const input of sliders) {
         input.oninput = () => {
             input.nextElementSibling.textContent = input.value
-            gl.useProgram(shader)
-            gl.uniform1f(location, input.valueAsNumber)
-            if (shader === trace) reset()
+            if (input.id === 'exposure') {
+                gl.useProgram(display)
+                gl.uniform1f(gl.getUniformLocation(display, 'exposure'), input.valueAsNumber)
+            } else samples = 0
         }
         input.oninput()
     }
 
-    document.querySelector('#save').onclick = () => {
+    function download(filename, url) {
         const link = document.createElement('a')
-        link.download = 'scene.png'
-        link.href = canvas.toDataURL()
+        link.download = filename
+        link.href = url
         link.click()
+    }
+    document.querySelector('#save').onclick = () => download('scene.png', canvas.toDataURL())
+    document.querySelector('#download').onclick = () => {
+        const url = URL.createObjectURL(new Blob([editor.value], { type: 'text/plain' }))
+        download((name || 'scene') + '.glsl', url)
+        URL.revokeObjectURL(url)
     }
 
     function frame() {
         gl.useProgram(trace)
+        // Each new render starts with the current view and lens settings.
+        if (samples === 0) {
+            gl.uniform2f(uniform('iResolution'), canvas.width, canvas.height)
+            gl.uniform3fv(uniform('location'), eye)
+            gl.uniformMatrix3fv(uniform('facing'), false, facing)
+            for (const input of sliders) {
+                if (input.id !== 'exposure') gl.uniform1f(uniform(input.id), input.valueAsNumber)
+            }
+        }
         gl.uniform1f(sampleNumber, ++samples)
-
         draw(trace, previous.texture, next.buffer)
         draw(display, next.texture, null)
         ;[previous, next] = [next, previous]
         counter.value = samples + ' spp'
         requestAnimationFrame(frame)
     }
-    requestAnimationFrame(frame)
+    run()
 }
 
 start().catch(error => {

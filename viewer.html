@@ -30,9 +30,13 @@
   .actions { display: flex; gap: 6px; }
   dialog { background: #1e1d1b; color: #eeece8; border: 1px solid #494844; border-radius: 8px; }
   dialog::backdrop { background: #0007; }
-  dialog form { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-  dialog code { display: block; white-space: pre; overflow: auto; max-height: 70dvh;
-    max-width: 82vw; color: #d5d3cf; font: 13px/1.55 ui-monospace, monospace; }
+  dialog form, dialog footer { display: flex; align-items: center; justify-content: space-between; }
+  textarea { display: block; box-sizing: border-box; width: min(82vw, 84ch); height: 60dvh;
+    margin: 12px 0; padding: 10px; resize: none; background: #141516; color: #eeece8;
+    border: 1px solid #494844; border-radius: 4px; font: 13px/1.5 ui-monospace, monospace; }
+  #errors { white-space: pre-wrap; overflow: auto; max-height: 14dvh; color: #ffb19e; }
+  #errors:not(:empty) { margin-bottom: 12px; }
+  #run { background: #96b9da; color: #171819; border-color: transparent; padding-inline: 16px; }
   @media (max-width: 840px) {
     section { grid-template-columns: 1fr 1fr; gap: 2px 16px; padding: 6px 10px 5px; }
     .actions { grid-column: 1 / -1; }
@@ -58,14 +62,19 @@
     <label>Focus <input id="focalLength" type="range" min="0.01" max="40" step="0.01" value="10.44"><span aria-hidden="true"></span></label>
     <label>Exposure <input id="exposure" type="range" min="0" max="2" step="0.01" value="1"><span aria-hidden="true"></span></label>
     <div class="actions">
-      <button id="source" aria-haspopup="dialog" title="View scene source">GLSL</button>
+      <button id="source" aria-haspopup="dialog" title="Edit scene GLSL">GLSL</button>
       <button id="save">Save PNG</button>
     </div>
   </section>
 </details>
 <dialog aria-label="Scene GLSL">
   <form method="dialog">Scene GLSL <button>Close</button></form>
-  <code tabindex="0"></code>
+  <textarea aria-label="Scene GLSL" spellcheck="false" autocapitalize="off" autocorrect="off" wrap="off"></textarea>
+  <div id="errors" role="alert"></div>
+  <footer>
+    <button id="download">Download GLSL</button>
+    <button id="run" title="Ctrl+Enter or ⌘Enter">Run</button>
+  </footer>
 </dialog>
 <script type="module" src="main.js"></script>
 </html>

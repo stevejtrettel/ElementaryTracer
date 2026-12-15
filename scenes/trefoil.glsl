@@ -1,32 +1,33 @@
 #define ROOM_COLOR vec3(0.055, 0.13, 0.14)
 
-// The first two harmonics draw three loops in the xy plane.
-// The third harmonic lifts alternating strands over the crossings.
-vec3 knot(float t){
-    float x = sin(t) + 2.*sin(2.*t);
-    float y = cos(t) - 2.*cos(2.*t);
-    float z = -sin(3.*t);
-    return vec3(x, y, z);
+// Inverse stereographic projection from R³ to the unit S³.
+vec4 lift(vec3 p){
+    float r2 = dot(p,p);
+    return vec4(2.*p, r2 - 1.) / (1. + r2);
 }
 
-const float wire = 0.41;
+vec2 multiply(vec2 a, vec2 b){
+    return vec2(a.x*b.x - a.y*b.y, a.x*b.y + a.y*b.x);
+}
 
+// Pull a disk about [1:1] in CP¹ back by (z,w) → [z²:w³].
+// Its center gives z² = w³. The phases wind three and two times.
 float trefoil(vec3 p){
-    const int steps = 96;
+    vec4 q = lift(p);
+    vec2 z = q.zw;
+    vec2 w = vec2(q.y, -q.x);
+    vec2 a = multiply(z,z);
+    vec2 b = multiply(multiply(w,w),w);
 
-    // Every centerline point lies within sqrt(3² + 1²) of the origin.
-    float bound = sphere(p, sqrt(10.) + wire);
-    if(bound > 0.02) return bound;
+    // Chordal distance to [1:1] is |a-b| / (√2 ‖(a,b)‖).
+    const float radius = 0.24;
+    float norm = length(vec4(a,b));
+    float d = length(a-b) / sqrt(2.) - radius*norm;
 
-    // A union of capsules rounds every joint of the inscribed polygon.
-    float d = maxDist;
-    vec3 a = knot(0.);
-    for(int i = 1; i <= steps; i++){
-        vec3 b = knot(2.*PI*float(i)/float(steps));
-        d = min(d, capsule(p, a, b, wire));
-        a = b;
-    }
-    return d;
+    // On the unit ball (z²,w³) stretches distances by at most 3.
+    // The two terms of d thus give a bound of 3(1 + radius).
+    // Convert back through inverse stereographic projection.
+    return d * sqrt(1. + dot(p,p)) / (6.*(1. + radius));
 }
 
 Material copper(){
@@ -40,9 +41,9 @@ Material copper(){
 
 const int N_OBJ = 1;
 float sdfOf(int id, vec3 p){
-    const float scale = 0.42;
-    p /= scale;
-    p.y -= 3. + wire;
-    return scale * trefoil(p);
+    const float scale = 0.68492248;
+    p.y -= 1.73;
+    return scale * trefoil(p / scale);
 }
+
 Material materialOf(int id){ return copper(); }

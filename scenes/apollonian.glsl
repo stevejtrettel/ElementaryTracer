@@ -43,6 +43,15 @@ float packing(vec3 p){
             if(j == i) continue;
             vec4 second = next - 2.*seed[j];
             d = min(d, ballDistance(p, second));
+
+            // A third reflection at j undoes the second.
+            // Reflecting at i gives the sphere already found by j then i.
+            vec4 last = next - seed[j] + second;
+            for(int k = 0; k < 5; k++){
+                if(k == i || k == j) continue;
+                vec4 third = last - 2.*seed[k];
+                d = min(d, ballDistance(p, third));
+            }
         }
     }
     return d;
@@ -51,7 +60,7 @@ float packing(vec3 p){
 const int N_OBJ = 1;
 
 float sdfOf(int id, vec3 p){
-    // After two rounds the lowest point is at y = -2.158729.
+    // After three rounds the lowest point is at y = -2.158729.
     const float scale = 0.61;
     p /= scale;
     p.y -= 2.158729;
@@ -61,9 +70,9 @@ float sdfOf(int id, vec3 p){
 
 Material materialOf(int id){
     Material m = white;
-    m.diffuse = vec3(0.74, 0.38, 0.15);
-    m.specular = vec3(1., 0.76, 0.5);
-    m.gloss = 0.56;
-    m.roughness = 0.08;
+    m.diffuse = vec3(0.54, 0.6, 0.68);
+    m.specular = vec3(0.95, 0.96, 0.98);
+    m.gloss = 0.84;
+    m.roughness = 0.065;
     return m;
 }

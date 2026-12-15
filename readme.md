@@ -116,16 +116,16 @@ Each source file contains the geometry and materials for one scene.
 | [Drilled cube](http://localhost:8000/?scene=drilled) | Intersect a cube with a ball, then subtract the union of three cylinders. | [GLSL](scenes/drilled.glsl) |
 | [Steinmetz solid](http://localhost:8000/?scene=steinmetz) | Intersect perpendicular cylinders in emerald glass. | [GLSL](scenes/steinmetz.glsl) |
 | [Ruled hyperboloid](http://localhost:8000/?scene=hyperboloid) | Twist two families of straight rods by opposite angles. | [GLSL](scenes/hyperboloid.glsl) |
-| [Copper trefoil](http://localhost:8000/?scene=trefoil) | Follow a closed parametric curve with 96 short capsules. | [GLSL](scenes/trefoil.glsl) |
+| [Copper trefoil](http://localhost:8000/?scene=trefoil) | Pull back a disk around [1:1] under the map (z, w) → [z²:w³] from S³ to CP¹. | [GLSL](scenes/trefoil.glsl) |
 | [Möbius band](http://localhost:8000/?scene=mobius) | Turn a rounded rectangle through half a revolution as it travels around a circle. | [GLSL](scenes/mobius.glsl) |
 | [Clebsch cubic](http://localhost:8000/?scene=clebsch) | Write the cubic in symmetric polynomials and estimate distance using its gradient. | [GLSL](scenes/clebsch.glsl) |
 | [Menger sponge](http://localhost:8000/?scene=menger) | Repeat three perpendicular square tunnels at three scales. | [GLSL](scenes/menger.glsl) |
-| [Apollonian packing](http://localhost:8000/?scene=apollonian) | Start with four tangent balls and fill the gaps twice, giving 29 spheres. | [GLSL](scenes/apollonian.glsl) |
+| [Apollonian packing](http://localhost:8000/?scene=apollonian) | Start with four tangent balls and fill the gaps three times, giving 89 silver spheres. | [GLSL](scenes/apollonian.glsl) |
 | [Double-walled espresso cup](http://localhost:8000/?scene=espresso) | Cut a sealed air gap between the coffee bowl and the outer glass. | [GLSL](scenes/espresso.glsl) |
 | [Chess pawns](http://localhost:8000/?scene=pawn) | Turn a profile of circular arcs and straight segments, then finish two copies in different lacquers. | [GLSL](scenes/pawn.glsl) |
 
-Try changing the twist in the hyperboloid or the frequencies in the knot.
-The trefoil and the hyperboloid test every segment near the object, so
+Try changing the twist in the hyperboloid or the frequencies in the jade knot.
+The jade knot and the hyperboloid test every segment near the object, so
 increasing the count costs more per sample. The cubic uses a local estimate
 and can miss fine detail near grazing rays.
 

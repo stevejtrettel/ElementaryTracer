@@ -69,7 +69,7 @@ async function start() {
     const tracer = await source('tracer.glsl')
     const name = new URLSearchParams(location.search).get('scene')
     if (name && !/^[a-zA-Z0-9_-]+$/.test(name)) throw Error('Invalid scene name')
-    const scene = await source(name ? 'scenes/' + name + '/scene.glsl' : 'scene.glsl')
+    const scene = await source(name ? `scenes/${name}.glsl` : 'scene.glsl')
     const trace = program(tracer.replace('#pragma scene', () => '\n#line 1 1\n' + scene + '\n#line 1 2\n'))
     const display = program(displayShader)
     const uniform = name => gl.getUniformLocation(trace, name)

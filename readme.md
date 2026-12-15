@@ -20,7 +20,7 @@ the lens starts the average over. Exposure changes only the display.
 ## Draw your own equation
 
 Open the [saddle](http://localhost:8000/?scene=formula). Edit the first
-function in [scenes/formula/scene.glsl](scenes/formula/scene.glsl), save,
+function in [scenes/formula.glsl](scenes/formula.glsl), save,
 and reload the page. The tracer draws the points where **F(x,y,z) = 0**.
 
 ```glsl
@@ -56,33 +56,33 @@ Open these URLs while running the server on port 8000.
   paint, gold and glass. [Source](scene.glsl)
 - [Interlocking rings](http://localhost:8000/?scene=links) rotates two tori
   in opposite directions. Orbit to follow the brass through the sea glass.
-  [Source](scenes/links/scene.glsl)
+  [Source](scenes/links.glsl)
 - [Porcelain gyroid](http://localhost:8000/?scene=gyroid) clips a periodic
   surface to a sphere. Try changing the thickness from 0.018 to 0.032.
-  [Source](scenes/gyroid/scene.glsl)
+  [Source](scenes/gyroid.glsl)
 - [Barth sextic](http://localhost:8000/?scene=marble) clips a gilded sheet
   just inside a glass marble. Try changing `scale` from 0.68 to 1.1 to zoom in.
   The gradient gives a local distance estimate that can lose detail near nodes.
-  [Source](scenes/marble/scene.glsl)
+  [Source](scenes/marble.glsl)
 - [Quartic marble](http://localhost:8000/?scene=quartic) suspends a golden
   quartic in clear glass. Orbit to look through each of the six openings.
-  [Source](scenes/quartic/scene.glsl)
+  [Source](scenes/quartic.glsl)
 - [Negroni](http://localhost:8000/?scene=negroni) reuses one cavity for
   the inside of the tumbler and the outside of the drink. Change `level`
   to see how absorption varies with the distance through the liquid.
-  [Source](scenes/negroni/scene.glsl)
+  [Source](scenes/negroni.glsl)
 - [Gin bottle](http://localhost:8000/?scene=gin) joins two cylinders with
   a smooth minimum and thickens the profile into a hollow glass bottle.
-  [Source](scenes/gin/scene.glsl)
+  [Source](scenes/gin.glsl)
 
 The Negroni combines the [December 31, 2020 tumbler](https://github.com/stevejtrettel/PathTracer/blob/da7183407de6f124f80842a85aa912536602a83f/glsl/accShader/09basicObjects.glsl)
 with the [December 30 drink recipe](https://github.com/stevejtrettel/PathTracer/blob/2011d7e7b7e51b0b2339bbb8df00a7c8e6f1a1cc/glsl/accShader/10scene.glsl).
 Both materials use full transmission after Fresnel reflection. The tracer
 handles the shared glass–liquid interface.
 
-To add an example, create `scenes/myShape/scene.glsl` and open
+To add an example, create `scenes/myShape.glsl` and open
 `/?scene=myShape`. Use letters, digits, underscores or hyphens for the
-folder name. Without a scene name the viewer loads the root `scene.glsl`.
+file name before `.glsl`. Without a scene name the viewer loads the root `scene.glsl`.
 
 ### Hand-written studies
 
@@ -91,21 +91,21 @@ the geometry and material definitions for that study.
 
 | Scene | Construction | Code |
 | --- | --- | --- |
-| [Hopf fibration](http://localhost:8000/?scene=hopf) | Lift points to S³, apply the Hopf map, then measure chord distance to ten points on S². | [GLSL](scenes/hopf/scene.glsl) |
-| [Dandelin spheres](http://localhost:8000/?scene=dandelin) | Inscribe two spheres in a cone. They touch the cutting plane at the foci of the ellipse. | [GLSL](scenes/dandelin/scene.glsl) |
-| [Jade cinquefoil](http://localhost:8000/?scene=jade) | Thicken a (2,5) torus knot and let light scatter through the stone. | [GLSL](scenes/jade/scene.glsl) |
-| [Nested glass](http://localhost:8000/?scene=nested) | Surround an amber sphere with two hollow, rounded glass cubes turned in opposite directions. | [GLSL](scenes/nested/scene.glsl) |
-| [Steinmetz solid](http://localhost:8000/?scene=steinmetz) | Intersect perpendicular cylinders in emerald glass. | [GLSL](scenes/steinmetz/scene.glsl) |
-| [Napkin rings](http://localhost:8000/?scene=napkin) | Drill three unequal spheres so the remaining rings have equal volume. | [GLSL](scenes/napkin/scene.glsl) |
-| [Ruled hyperboloid](http://localhost:8000/?scene=hyperboloid) | Twist two families of straight rods by opposite angles. | [GLSL](scenes/hyperboloid/scene.glsl) |
-| [Copper trefoil](http://localhost:8000/?scene=trefoil) | Follow a closed parametric curve with 96 short capsules. | [GLSL](scenes/trefoil/scene.glsl) |
-| [Möbius band](http://localhost:8000/?scene=mobius) | Turn a rounded rectangle through half a revolution as it travels around a circle. | [GLSL](scenes/mobius/scene.glsl) |
-| [Clebsch cubic](http://localhost:8000/?scene=clebsch) | Write the cubic in symmetric polynomials and estimate distance using its gradient. | [GLSL](scenes/clebsch/scene.glsl) |
-| [Menger sponge](http://localhost:8000/?scene=menger) | Repeat three perpendicular square tunnels at three scales. | [GLSL](scenes/menger/scene.glsl) |
-| [Apollonian packing](http://localhost:8000/?scene=apollonian) | Start with four tangent balls and fill the gaps twice, giving 29 spheres. | [GLSL](scenes/apollonian/scene.glsl) |
-| [Beer and foam](http://localhost:8000/?scene=beer) | Share a boundary between absorbing amber liquid and a scattering foam head. | [GLSL](scenes/beer/scene.glsl) |
-| [Double-walled espresso cup](http://localhost:8000/?scene=espresso) | Cut a sealed air gap between the coffee bowl and the outer glass. | [GLSL](scenes/espresso/scene.glsl) |
-| [Chess pawns](http://localhost:8000/?scene=pawn) | Turn a profile of circular arcs and straight segments, then finish two copies in different lacquers. | [GLSL](scenes/pawn/scene.glsl) |
+| [Hopf fibration](http://localhost:8000/?scene=hopf) | Lift points to S³, apply the Hopf map, then measure chord distance to ten points on S². | [GLSL](scenes/hopf.glsl) |
+| [Dandelin spheres](http://localhost:8000/?scene=dandelin) | Inscribe two spheres in a cone. They touch the cutting plane at the foci of the ellipse. | [GLSL](scenes/dandelin.glsl) |
+| [Jade cinquefoil](http://localhost:8000/?scene=jade) | Thicken a (2,5) torus knot and let light scatter through the stone. | [GLSL](scenes/jade.glsl) |
+| [Nested glass](http://localhost:8000/?scene=nested) | Surround an amber sphere with two hollow, rounded glass cubes turned in opposite directions. | [GLSL](scenes/nested.glsl) |
+| [Steinmetz solid](http://localhost:8000/?scene=steinmetz) | Intersect perpendicular cylinders in emerald glass. | [GLSL](scenes/steinmetz.glsl) |
+| [Napkin rings](http://localhost:8000/?scene=napkin) | Drill three unequal spheres so the remaining rings have equal volume. | [GLSL](scenes/napkin.glsl) |
+| [Ruled hyperboloid](http://localhost:8000/?scene=hyperboloid) | Twist two families of straight rods by opposite angles. | [GLSL](scenes/hyperboloid.glsl) |
+| [Copper trefoil](http://localhost:8000/?scene=trefoil) | Follow a closed parametric curve with 96 short capsules. | [GLSL](scenes/trefoil.glsl) |
+| [Möbius band](http://localhost:8000/?scene=mobius) | Turn a rounded rectangle through half a revolution as it travels around a circle. | [GLSL](scenes/mobius.glsl) |
+| [Clebsch cubic](http://localhost:8000/?scene=clebsch) | Write the cubic in symmetric polynomials and estimate distance using its gradient. | [GLSL](scenes/clebsch.glsl) |
+| [Menger sponge](http://localhost:8000/?scene=menger) | Repeat three perpendicular square tunnels at three scales. | [GLSL](scenes/menger.glsl) |
+| [Apollonian packing](http://localhost:8000/?scene=apollonian) | Start with four tangent balls and fill the gaps twice, giving 29 spheres. | [GLSL](scenes/apollonian.glsl) |
+| [Beer and foam](http://localhost:8000/?scene=beer) | Share a boundary between absorbing amber liquid and a scattering foam head. | [GLSL](scenes/beer.glsl) |
+| [Double-walled espresso cup](http://localhost:8000/?scene=espresso) | Cut a sealed air gap between the coffee bowl and the outer glass. | [GLSL](scenes/espresso.glsl) |
+| [Chess pawns](http://localhost:8000/?scene=pawn) | Turn a profile of circular arcs and straight segments, then finish two copies in different lacquers. | [GLSL](scenes/pawn.glsl) |
 
 Try changing the twist in the hyperboloid or the frequencies in the knot.
 The trefoil and the hyperboloid test every segment near the object, so
@@ -218,9 +218,8 @@ in a transmitting solid. For example, try `m.meanFreePath = 0.3;` and
 `m.scatter = 0.6;` in `glass()`. The random walk stays inside the solid
 using `sdfOf`. The default of zero keeps rays straight between surfaces.
 
-The viewer replaces `#pragma scene` in the tracer with the text of
-`scene.glsl`.
-Shader errors with source number 1 refer to scene.glsl.
+The viewer replaces `#pragma scene` in the tracer with the contents of the
+selected scene file. Shader errors with source number 1 refer to that file.
 
 Every scene shares the matte blue room in [tracer.glsl](tracer.glsl).
 The floor is at y = 0. Two emissive spheres provide a warm key and a cool

@@ -9,16 +9,15 @@ a project I started in 2020. Each scene is a single hand-written GLSL file.
 
 ## Try a scene in your browser
 
-Open the [saddle](https://stevejtrettel.github.io/ElementaryTracer/viewer.html?scene=formula),
-click the sample count, and choose **GLSL**. Edit the first function and
+Choose [Edit a formula](https://stevejtrettel.github.io/ElementaryTracer/viewer.html?scene=formula&edit)
+to see the saddle alongside its code. Change the first function and
 press **Run**, Ctrl+Enter or ⌘Enter. A successful edit restarts sampling
 from the same camera. If compilation fails, the previous render continues.
 Choose **Download GLSL** to keep your edits before leaving or reloading.
 
-Prefer your own text editor? On the [homepage](https://stevejtrettel.github.io/ElementaryTracer/), choose
-**Download template**. Edit the first function in `formula.glsl`, save it,
-then choose **Run GLSL** or drop the file on the homepage. Your browser
-keeps the selected copy in this tab. Select it again after each edit.
+To use an external editor, [download the code](#run-locally) and edit
+`scenes/formula.glsl`. Choose **Run GLSL** or drop your file on the
+homepage to try it. Select it again after each edit.
 
 ## Run locally
 

@@ -30,9 +30,10 @@
   .actions { display:flex; flex-wrap:wrap; gap:.6rem }
   .actions a,.actions button { font:500 .94rem/1.4 var(--sans); border:1px solid #7a9abb;
     border-radius:5px; padding:.55rem .85rem; cursor:pointer }
-  .actions button { color:#171819; background:#96b9da }
-  .actions button:hover { background:#b1ccea }
-  .actions a:hover { background:#272b30; text-decoration:none }
+  .actions button { color:#8cb0d3; background:transparent }
+  .actions button:hover { background:#272b30 }
+  .actions a { color:#171819; background:#96b9da }
+  .actions a:hover { background:#b1ccea; text-decoration:none }
   #file-error { color:#ecb098; font:1rem/1.5 var(--sans) }
   .feature { position:relative }
   .feature img { width:100%; display:block; border-radius:6px }
@@ -76,7 +77,7 @@
     <p>A cleanup of my very first path tracer, December 2020, written to be accessible to mathematicians.</p>
     <p>You supply a single file describing your object as a signed distance function, and some basic material properties. The tracer does the rest.</p>
     <div class="actions">
-      <a href="scenes/formula.glsl" download>Download template</a>
+      <a href="viewer.html?scene=formula&amp;edit">Edit a formula</a>
       <button type="button">Run GLSL</button>
     </div>
   </div>
@@ -155,13 +156,13 @@
   <h2>Write a scene</h2>
   <article>
     <h3>Try it in your browser</h3>
-    <p>Open the <a href="viewer.html?scene=formula">saddle</a>, click the sample count, and choose <strong>GLSL</strong>. Edit the first function and press <strong>Run</strong> or use Ctrl+Enter (⌘Enter on Mac). The camera stays in place. If the shader fails to compile, the previous version keeps rendering.</p>
+    <p>Choose <strong>Edit a formula</strong> to open the saddle and its code together. Change the first function and press <strong>Run</strong> or use Ctrl+Enter (⌘Enter on Mac). The camera stays in place. If the shader fails to compile, the previous version keeps rendering.</p>
     <p>Use <strong>Download GLSL</strong> to keep your edits before reloading or leaving the viewer.</p>
     <div class="actions">
-      <a href="scenes/formula.glsl" download>Download template</a>
+      <a href="viewer.html?scene=formula&amp;edit">Edit a formula</a>
       <button type="button">Run GLSL</button>
     </div>
-    <p>To work in your own text editor, download the template. Choose <strong>Run GLSL</strong> or drop the edited file on this page to open it. Your browser reads the file locally.</p>
+    <p>To work in your own text editor, <a href="#local">download the code</a> and edit <code>scenes/formula.glsl</code>. Choose <strong>Run GLSL</strong> or drop the edited file on this page to open it. Your browser reads the file locally.</p>
   </article>
   <article>
     <div>
@@ -218,7 +219,7 @@ max(a, -b)   // difference    inside A but outside B</pre>
     try {
       if (!file || !/\.glsl$/i.test(file.name)) throw Error('Choose an Elementary Tracer .glsl file.')
       const scene = await file.text()
-      if (!scene.trim()) throw Error('This file is empty. Try the template.')
+      if (!scene.trim()) throw Error('This file is empty. Try Edit a formula.')
       sessionStorage.setItem('ElementaryTracer.scene', scene)
       location.href = 'viewer.html?local'
     } catch (error) {

@@ -1,4 +1,4 @@
-// Edit F and press Run. For an external edit, save and reopen with Run GLSL.
+// Edit F and press Run to draw a new surface.
 // We draw F(x,y,z) = 0 inside a ball.
 // Here y is vertical, so y = x² - z² gives a saddle.
 float F(float x, float y, float z){

@@ -5,8 +5,9 @@
 <title>Elementary Tracer</title>
 <style>
   body { margin: 0; background: #15191e; color: white; font: 14px system-ui; }
-  canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; cursor: grab; }
-  details, pre { position: fixed; bottom: 12px; right: 12px; background: #141820ed;
+  main { position: relative; container-type: inline-size; height: 100dvh; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  details, pre { position: absolute; bottom: 12px; right: 12px; background: #141820ed;
     border-radius: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
   details[open] { left: 12px; }
   summary { list-style: none; cursor: pointer; padding: 0 10px; line-height: 34px; border-radius: 8px; }
@@ -37,22 +38,34 @@
   #errors { white-space: pre-wrap; overflow: auto; max-height: 14dvh; color: #ffb19e; }
   #errors:not(:empty) { margin-bottom: 12px; }
   #run { background: #96b9da; color: #171819; border-color: transparent; padding-inline: 16px; }
-  @media (max-width: 840px) {
+  /* A non-modal editor shares the screen with the live canvas. */
+  body:has(dialog[open]:not(:modal)) { display: grid; grid-template-columns: 43% 57%; }
+  dialog[open]:not(:modal) { position: static; grid-area: 1 / 1; display: flex; flex-direction: column;
+    box-sizing: border-box; width: 100%; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  dialog:not(:modal) textarea { width: 100%; flex: 1; min-height: 0; white-space: pre-wrap; }
+  body:has(dialog[open]:not(:modal)) #source { display: none; }
+  @media (max-width: 800px) {
+    body:has(dialog[open]:not(:modal)) { grid-template-columns: 100%; }
+    body:has(dialog[open]:not(:modal)) main { height: 42dvh; }
+    dialog[open]:not(:modal) { grid-area: 2 / 1; height: 58dvh; }
+  }
+  @container (max-width: 840px) {
     section { grid-template-columns: 1fr 1fr; gap: 2px 16px; padding: 6px 10px 5px; }
     .actions { grid-column: 1 / -1; }
   }
-  @media (min-width: 480px) and (max-width: 840px) {
+  @container (min-width: 480px) and (max-width: 840px) {
     section { grid-template-columns: 1fr 1fr auto; }
     .actions { grid-area: 1 / 3; justify-self: center; }
     details[open] summary { width: 150px; padding: 0; text-align: center; line-height: 28px; }
   }
-  @media (max-width: 400px) {
+  @container (max-width: 400px) {
     section { grid-template-columns: 1fr; }
     label { display: grid; grid-template-columns: 54px 1fr 6ch; }
     input { width: 100%; }
   }
   pre { padding: 12px; white-space: pre-wrap; max-width: 85vw; max-height: 85vh; overflow: auto; }
 </style>
+<main>
 <canvas></canvas>
 <details>
   <summary aria-label="Camera controls, scene GLSL and Save PNG" title="Camera controls, scene GLSL and Save PNG"><output>0 spp</output></summary>
@@ -67,9 +80,10 @@
     </div>
   </section>
 </details>
+</main>
 <dialog aria-label="Scene GLSL">
   <form method="dialog">Scene GLSL <button>Close</button></form>
-  <textarea aria-label="Scene GLSL" spellcheck="false" autocapitalize="off" autocorrect="off" wrap="off"></textarea>
+  <textarea autofocus aria-label="Scene GLSL" spellcheck="false" autocapitalize="off" autocorrect="off" wrap="off"></textarea>
   <div id="errors" role="alert"></div>
   <footer>
     <button id="download">Download GLSL</button>

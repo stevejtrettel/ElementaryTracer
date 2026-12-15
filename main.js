@@ -87,7 +87,11 @@ async function start() {
     const editor = document.querySelector('textarea')
     const errors = document.querySelector('#errors')
     editor.value = scene
-    document.querySelector('#source').onclick = () => dialog.showModal()
+    editor.setSelectionRange(0, 0)
+    const split = params.has('edit')
+    const openEditor = () => split ? dialog.show() : dialog.showModal()
+    document.querySelector('#source').onclick = openEditor
+    if (split) openEditor()
     document.querySelector('#run').onclick = run
     editor.onkeydown = event => {
         if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
@@ -110,7 +114,7 @@ async function start() {
             replacement = program(tracer.replace('#pragma scene', () => code))
         } catch (error) {
             errors.textContent = error.message
-            if (!dialog.open) dialog.showModal()
+            if (!dialog.open) openEditor()
             return
         }
         if (trace) gl.deleteProgram(trace)
@@ -119,7 +123,7 @@ async function start() {
         sampleNumber = uniform('sampleNumber')
         samples = 0
         errors.textContent = ''
-        dialog.close()
+        if (!split) dialog.close()
     }
 
     camera(canvas, (position, rotation) => {
@@ -139,8 +143,7 @@ async function start() {
         }
         samples = 0
     }
-    window.onresize = resize
-    resize()
+    new ResizeObserver(resize).observe(canvas)
 
     const sliders = document.querySelectorAll('input')
     for (const input of sliders) {

@@ -114,7 +114,6 @@ Each source file contains the geometry and materials for one scene.
 | [Nested glass](http://localhost:8000/?scene=nested) | Surround an amber sphere with two hollow, rounded glass cubes turned in opposite directions. | [GLSL](scenes/nested.glsl) |
 | [Two balls, three ways](http://localhost:8000/?scene=csg) | Compare the union, intersection and difference of two balls from left to right. | [GLSL](scenes/csg.glsl) |
 | [Drilled cube](http://localhost:8000/?scene=drilled) | Intersect a cube with a ball, then subtract the union of three cylinders. | [GLSL](scenes/drilled.glsl) |
-| [Steinmetz solid](http://localhost:8000/?scene=steinmetz) | Intersect perpendicular cylinders in emerald glass. | [GLSL](scenes/steinmetz.glsl) |
 | [Ruled hyperboloid](http://localhost:8000/?scene=hyperboloid) | Twist two families of straight rods by opposite angles. | [GLSL](scenes/hyperboloid.glsl) |
 | [Copper trefoil](http://localhost:8000/?scene=trefoil) | Pull back a disk around [1:1] under the map (z, w) → [z²:w³] from S³ to CP¹. | [GLSL](scenes/trefoil.glsl) |
 | [Möbius band](http://localhost:8000/?scene=mobius) | Turn a rounded rectangle through half a revolution as it travels around a circle. | [GLSL](scenes/mobius.glsl) |

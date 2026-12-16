@@ -23,14 +23,10 @@
     <h1>Elementary Tracer</h1>
     <p>A cleaned up version of my very first path tracer, written in December 2020.</p>
     <p>You supply a single file describing your object as a signed distance function, and some basic material properties. The tracer does the rest.</p>
-    <div class="actions">
-      <a href="viewer.html?scene=formula&amp;edit">Edit a formula</a>
-      <button type="button">Run GLSL</button>
-    </div>
   </div>
-  <a class="feature" href="viewer.html?scene=hopf">
-    <img src="images/hopf.jpg" alt="Linked gold and silver circles of the Hopf fibration">
-    <span>Hopf fibration <b>↗</b></span>
+  <a class="feature" href="viewer.html?scene=showcase">
+    <img src="images/showcase.jpg" alt="Three linked trefoils">
+    <span>Seifert fibration <b>↗</b></span>
   </a>
 </header>
 <main>
@@ -52,7 +48,6 @@
     <li><a href="viewer.html?scene=hyperboloid"><img src="images/hyperboloid.jpg" width="600" height="400" alt="">Ruled hyperboloid</a></li>
     <li><a href="viewer.html?scene=dandelin"><img src="images/dandelin.jpg" width="600" height="400" alt="">Dandelin spheres</a></li>
     <li><a href="viewer.html?scene=marble"><img src="images/marble.jpg" width="600" height="400" alt="">Barth sextic</a></li>
-    <li><a href="viewer.html?scene=steinmetz"><img src="images/steinmetz.jpg" width="600" height="400" alt="">Steinmetz solid</a></li>
     <li><a href="viewer.html?scene=nested"><img src="images/nested.jpg" width="600" height="400" alt="">Nested glass</a></li>
     <li><a href="viewer.html?scene=apollonian"><img src="images/apollonian.jpg" width="600" height="400" alt="">Apollonian packing</a></li>
     <li><a href="viewer.html?scene=menger"><img src="images/menger.jpg" width="600" height="400" alt="">Menger sponge</a></li>
@@ -60,21 +55,29 @@
     <li><a href="viewer.html?scene=espresso"><img src="images/espresso.jpg" width="600" height="400" alt="">Espresso cup</a></li>
     <li><a href="viewer.html?scene=negroni"><img src="images/negroni.jpg" width="600" height="400" alt="">Negroni</a></li>
   </ul>
-  <p>These previews were denoised with <a href="https://www.openimagedenoise.org/">Open Image Denoise</a>. In the viewer you can watch the image emerge as the samples accumulate.</p>
 </section>
 <section id="write">
   <h2>Getting started</h2>
   <article>
-    <h3>Turn a saddle into a wave</h3>
-    <p><a href="viewer.html?scene=formula&amp;edit">Edit a formula</a> opens the saddle beside its code. The first function describes the surface <i>F(x, y, z) = 0</i>. Here <i>y</i> points up. Replace the return line with</p>
+    <p>Open any scene and click <code>{ }</code> to edit its GLSL. For each object, <code>sdfOf(id, p)</code> gives the signed distance from the point <i>p</i> to its surface, and <code>materialOf(id)</code> tells the tracer how the object interacts with light. Edit either function and press <strong>Run</strong> (Ctrl+Enter or ⌘Enter on Mac).</p>
+    <p>See the <a href="documentation.html">documentation</a> for the <a href="documentation.html#geometry">built-in shapes</a> and the <a href="documentation.html#materials">material model</a>.</p>
+    <h3>Draw an implicit surface</h3>
+    <p>Open the <a href="viewer.html?scene=formula&amp;edit">saddle</a>. This scene draws the part of <i>F(x, y, z) = 0</i> inside a ball. The current formula is <i>F(x, y, z) = y − x² + z²</i>, so the surface is the graph of <i>y = x² − z²</i>.</p>
+    <pre>return y - x*x + z*z;</pre>
+    <p>You can put your own formula here. For example, replace the line above with</p>
     <pre>return y - 0.3*sin(5.0*x)*cos(5.0*z);</pre>
-    <p>Press <strong>Run</strong> or Ctrl+Enter (⌘Enter on Mac). Try doubling one frequency. The camera stays put so you can compare the surfaces. If the code doesn’t compile, the last working scene keeps rendering.</p>
-    <p>Use <strong>Download GLSL</strong> to keep your edits before leaving. To open a saved scene, choose <strong>Run GLSL</strong> above or drop the file on this page. The file stays in your browser.</p>
+    <h3>Using built-in SDFs</h3>
+    <p>Open the <a href="viewer.html?scene=drilled&amp;edit">drilled cube</a>. Change <code>N_OBJ</code> from <code>1</code> to <code>2</code>. The cube has <code>id = 0</code> and the new ball has <code>id = 1</code>.</p>
+    <p>In <code>sdfOf</code>, just before <code>return drilledCube(p);</code>, add</p>
+    <pre>if(id == 1) return sphere(p, 0.78);</pre>
+    <p>At this point the origin is the center of the cube. The ball fits inside, but its radius is larger than the radius of each hole (0.69).</p>
+    <p>To give the ball a different color, add this line just before <code>return m;</code> in <code>materialOf</code> and press <strong>Run</strong>.</p>
+    <pre>if(id == 1) m.diffuse = vec3(0.9, 0.18, 0.04);</pre>
+    <h3>Save your scene</h3>
+    <p>Use <strong>Download GLSL</strong> to keep your edits before leaving. To open a saved scene, choose <button id="open-file" type="button">Run GLSL</button> or drop the file on this page. The file stays in your browser.</p>
     <h3 id="guide">Look around and save an image</h3>
     <p>Drag to orbit, right-drag to pan and scroll to move closer. Click <code>{ }</code> at lower left to hide the editor for a full-size render. Click the sample count at lower right to adjust field of view, aperture, focus and exposure.</p>
     <p>Each frame adds one sample per pixel (spp). Moving the camera, changing the lens or resizing the image starts the average over. Let the grain settle, adjust exposure and choose <strong>Save PNG</strong>.</p>
-    <h3>Build a scene</h3>
-    <p>The <a href="documentation.html">documentation</a> walks through a complete scene, the <a href="documentation.html#geometry">six built-in shapes</a> and the <a href="documentation.html#materials">material model</a>. Try cutting a hole through a cube or turning a painted ball into colored glass.</p>
   </article>
 </section>
 <section id="local">
@@ -102,7 +105,7 @@
     try {
       if (!file || !/\.glsl$/i.test(file.name)) throw Error('Choose an Elementary Tracer .glsl file.')
       const scene = await file.text()
-      if (!scene.trim()) throw Error('This file is empty. Try Edit a formula.')
+      if (!scene.trim()) throw Error('This file is empty.')
       sessionStorage.setItem('ElementaryTracer.scene', scene)
       location.href = 'viewer.html?local'
     } catch (error) {
@@ -111,12 +114,11 @@
     }
   }
 
-  for (const button of document.querySelectorAll('.actions button')) {
-    button.onclick = () => {
-      button.after(message)
-      picker.value = ''
-      picker.click()
-    }
+  const openFile = document.querySelector('#open-file')
+  openFile.onclick = () => {
+    openFile.closest('p').after(message)
+    picker.value = ''
+    picker.click()
   }
   picker.onchange = () => runScene(picker.files[0])
   window.ondragover = event => event.preventDefault()

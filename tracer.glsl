@@ -2,46 +2,26 @@
 precision highp float;
 precision highp int;
 
-// The path loop and pixel average are at the end of this file.
+// Elementary path tracer. Read top to bottom to follow one light path:
+//   1. Random numbers      5. Room and lamps
+//   2. Rays and camera     6. Sphere tracing and surface lookup
+//   3. Materials & paths   7. Medium attenuation and Russian roulette
+//   4. Shapes and scene    8. Subsurface walk and surface scattering
+//                          9. Path loop and pixel average
+
 uniform highp sampler2D previousImage;
 uniform float sampleNumber;
-uniform vec2 iResolution;
+uniform vec2 resolution;
 uniform mat3 facing;
 uniform vec3 location;
 uniform float aperture, focalLength, fov;
 
 const float PI = 3.14159265;
-const float EPSILON = 0.001;
-const float NORMAL_EPS = 0.0002;
-const float maxDist = 100.;
-const int maxMarchSteps = 2000;
-const int maxBounces = 50;
+const float maxDist = 100.;     // farthest distance a ray will travel (also used by scenes)
 
-// Use a small floor for surface offsets when a scene asks for very fine detail.
-const float GEO_EPS = max(EPSILON, 0.00002);
+// 1. Random numbers ---------------------------------------------------
 
-// The marcher takes a relaxed step and checks for overshoot on the next one.
-// The hit tolerance grows with distance along the ray.
-const float MARCH_RELAX = 1.2;
-const float MARCH_CONE  = 0.005;
-
-// Surface lookup allows for the widest march tolerance, the incoming
-// offset and a 20% margin for numerical error.
-const float HIT_TOLERANCE = 1.2*GEO_EPS*(2. + MARCH_CONE*maxDist);
-
-// Near a bounding volume, switch to the object's own distance field.
-const float BOUND_MARGIN = 0.05;
-
-// Sampling ------------------------------------------------------------
-
-float sq(float x){ return x*x; }
-
-float LInf_Norm(vec3 p){
-    p = abs(p);
-    return max(p.x, max(p.y, p.z));
-}
-
-// Each pixel gets its own PCG stream for each sample.
+// Each pixel gets an independent PCG random stream for every sample.
 // Jarzynski & Olano, "Hash Functions for GPU Rendering" (2020).
 uint seed;
 
@@ -63,226 +43,153 @@ void initRandom(vec2 pixel, float frame){
     seed = pcgHash(pixelHash ^ pcgHash(uint(frame) + 0x632be5abu));
 }
 
-// The top 24 bits fit exactly in a float. Divide by 2^24 to get [0, 1).
+// Top 24 bits fit exactly in a float; divide by 2^24 to get a uniform value in [0, 1).
 float randomFloat(){
     seed = pcgStep(seed);
     return float(pcgOutput(seed) >> 8u) * (1. / 16777216.);
 }
 
 vec2 randomVec2(){
-    float u = randomFloat();
-    float v = randomFloat();
-    return vec2(u, v);
+    return vec2(randomFloat(), randomFloat());
 }
 
-// Uniform height and azimuth give uniform area on the unit sphere.
-vec3 unitVec3From(vec2 u){
-    float z = u.x*2. - 1.;
-    float angle = u.y * 2.*PI;
+// Archimedes' hat-box theorem: uniform height z and azimuth give uniform area on the sphere.
+vec3 randomUnitVec3(){
+    vec2 u = randomVec2();
+    float z = 2.*u.x - 1.;
+    float angle = 2.*PI*u.y;
     float radius = sqrt(1. - z*z);
     return vec3(radius*cos(angle), radius*sin(angle), z);
 }
 
-vec3 randomUnitVec3(){
-    return unitVec3From(randomVec2());
-}
-
-// Invert the exponential CDF, keeping the argument of log positive.
+// Invert the exponential CDF; clamp away from zero so log stays finite.
 float randomExponential(float mean){
-    float u = randomFloat();
-    return -mean * log(max(1. - u, 1e-30));
+    return -mean * log(max(1. - randomFloat(), 1e-30));
 }
 
-// Rays and camera       -----------------------------------------------
-
-// THE RAY STRUCT
-// a point and a unit direction, moved forward by flow()
+// 2. Rays and camera --------------------------------------------------
 
 struct Ray{
-    vec3 pos;   // point in space
+    vec3 pos;   // current point on the ray
     vec3 dir;   // unit direction
 };
 
-// advance along the ray by distance t
+// Advance the ray forward by distance t.
 void flow(inout Ray ray, float t){
     ray.pos += t*ray.dir;
 }
 
-// The camera looks down -z. FOV is measured across the image width.
+// Thin-lens camera looking down -z; fov is measured across the image width.
 Ray cameraRay(vec2 pixel){
-    // Jitter within the pixel and account for the aspect ratio.
+    // Jitter inside the pixel for antialiasing and map to film coordinates.
     pixel += randomVec2() - 0.5;
-    vec2 film = (pixel / iResolution)*2. - 1.;
-    film.y /= iResolution.x / iResolution.y;
+    vec2 film = (pixel / resolution)*2. - 1.;
+    film.y /= resolution.x / resolution.y;
 
-    // Aim through the film point to the plane z = -focalLength.
-    vec3 direction = normalize(vec3(film, -1./tan(radians(fov*0.5))));
+    // Aim through the film point to the plane in sharp focus at z = -focalLength.
+    vec3 direction = normalize(vec3(film, -1. / tan(radians(fov*0.5))));
     vec3 target = direction * (max(focalLength, 1e-4) / -direction.z);
 
-    // Sample the lens disk uniformly. Zero aperture gives a pinhole.
+    // Sample the circular lens uniformly (sqrt corrects for area); zero aperture is a pinhole.
     vec2 u = randomVec2();
     float theta = 2.*PI*u.x;
-    float radius = aperture*sqrt(u.y);
-    vec3 origin = vec3(radius*vec2(cos(theta), sin(theta)), 0.);
+    float radius = aperture * sqrt(u.y);
+    vec3 origin = vec3(radius*cos(theta), radius*sin(theta), 0.);
 
-    // Transform from camera coordinates to world coordinates.
+    // Transform origin and direction from camera space to world space.
     return Ray(facing*origin + location, facing*normalize(target - origin));
 }
 
-// Materials and paths -------------------------------------------------
+// 3. Materials, hits, and paths ---------------------------------------
 
-struct Material {
+struct Material{
     // Surface
     vec3 diffuse;         // tint of diffuse and transmitted rays
     vec3 specular;        // tint of reflections
-    vec3 emit;            // surface emission
-    float roughness;      // blur of reflected and refracted directions
-    float gloss;          // minimum reflectance (0 = Fresnel alone)
-    float transmit;       // fraction of unreflected light that passes through
+    vec3 emit;            // light emitted by the surface
+    float roughness;      // blur of reflected and refracted directions (0 = sharp)
+    float gloss;          // minimum reflectance (0 = Fresnel alone, 1 = pure mirror/metal)
+    float transmit;       // fraction of unreflected light that crosses into the next medium
 
     // Interior
     float ior;            // index of refraction
-    vec3 absorb;          // absorption per unit length
-    vec3 volumeEmit;      // emission per unit length
-    float meanFreePath;   // average flight length (0 disables scattering)
-    float scatter;        // how much each scatter turns the ray
+    vec3 absorb;          // Beer-Lambert absorption per unit length
+    vec3 volumeEmit;      // light emitted per unit length inside the medium
+    float meanFreePath;   // average distance between internal scatters (0 disables scattering)
+    float scatter;        // how strongly each internal scatter turns the ray (1 = isotropic)
 };
 
+// Matte white surface with a clear interior; scenes start from this and tweak fields.
 const Material white = Material(
     vec3(1), vec3(1), vec3(0), 0., 0., 0.,
     1., vec3(0), vec3(0), 0., 1.
 );
 
-// A hit describes the boundary between two media. Front always means
-// the side we came from, even when we're leaving a solid.
+// Open air outside all solids (ior = 1, zero absorption and scattering).
+const Material AIR = white;
 
 const int ID_NONE = -1;
 
+// A hit records a boundary between two regions; front is always the side we came from.
 struct Hit{
-    int objectID;   // ID_NONE if no surface claimed the landing
+    int objectID;         // ID_NONE if no surface claimed the landing
     Material material;
-    vec3 normal;    // points back toward the incoming ray
+    vec3 normal;          // unit normal pointing back toward the incoming ray
 
-    int frontID;    // reflection stays on this side
-    int backID;     // transmission crosses to this side
-
-    bool isSky;
+    int frontID;          // reflection stays in this region
+    int backID;           // transmission crosses into this region
 };
 
-// After stepForward, check keepGoing first, then hit.isSky.
-// Only a landing claimed by an object has a surface, normal and two sides.
 struct Path{
     Ray ray;
-    vec3 radiance;   // light collected so far
-    vec3 throughput; // weight applied to light we find farther along the path
+    vec3 radiance;        // light collected along the path so far
+    vec3 throughput;      // weight applied to light found farther along the path
 
-    Material medium;
-    int region;     // object containing the ray, or ID_NONE for open air
+    Material medium;      // interior properties of the current region
+    int region;           // object containing the ray, or ID_NONE for open air
 
-    float distance;
     Hit hit;
-    bool keepGoing;     // a path can end mid-flight, before it reaches a surface
+    bool keepGoing;       // becomes false when the ray escapes, dies in roulette, or gets trapped
 };
 
-// Start in clear air. The camera may be inside a different medium.
 Path initializePath(Ray ray){
     Path path;
     path.ray = ray;
     path.radiance = vec3(0.);
     path.throughput = vec3(1.);
-    path.medium = white;
+    path.medium = AIR;
     path.region = ID_NONE;
-    path.distance = 0.;
-    path.hit = Hit(ID_NONE, white, vec3(0.), ID_NONE, ID_NONE, false);
+    path.hit = Hit(ID_NONE, AIR, vec3(0.), ID_NONE, ID_NONE);
     path.keepGoing = true;
     return path;
 }
 
-// Exact intersections -------------------------------------------------
-
-// Exact ray intersection, in world coordinates: the distance along ray to the
-// plane, or maxDist if the ray is parallel to it or heading away.
-float halfSpaceTrace(Ray ray, vec3 centre, vec3 normal){
-    float dn = dot(ray.dir, normal);
-    if(abs(dn) < 1.0e-9){ return maxDist; }     //parallel
-    float t = -dot(ray.pos - centre, normal)/dn;
-    if(t < 0.){ return maxDist; }
-    return min(t, maxDist);
-}
-
-vec3 halfSpaceNormal(vec3 p, vec3 normal){
-    return normalize(normal);
-}
-
-// Exact ray intersection, in world coordinates: the distance along ray to the
-// sphere, or maxDist if it is not in front of the ray. ray.dir has unit length.
-// A ray that starts inside gets the far root, which a ray passing through
-// glass needs.
-float ballTrace(Ray ray, vec3 centre, float radius){
-    vec3  oc = ray.pos - centre;
-    float b  = dot(oc, ray.dir);
-    float c  = dot(oc, oc) - radius*radius;
-    float disc = b*b - c;
-    if(disc < 0.){ return maxDist; }
-
-    float s = sqrt(disc);
-    float t = -b - s;
-    if(t < 0.){ t = -b + s; }
-    if(t < 0.){ return maxDist; }
-    return min(t, maxDist);
-}
-
-vec3 ballNormal(vec3 p){
-    return normalize(p);
-}
-
-// A parallelogram centred at centre with half-edges u and v.
-// The cross products recover its two coordinates even for skew edges.
-bool quadContains(vec3 q, vec3 u, vec3 v, vec3 area){
-    float a = dot(cross(q, v), area);
-    float b = dot(cross(u, q), area);
-    return max(abs(a), abs(b)) <= dot(area, area);
-}
-
-float quadTrace(Ray ray, vec3 centre, vec3 u, vec3 v){
-    vec3 area = cross(u, v);
-    float facing = dot(ray.dir, area);
-    if(facing == 0.) return maxDist;
-    vec3 origin = ray.pos - centre;
-    float t = -dot(origin, area)/facing;
-    if(t < 0. || t >= maxDist) return maxDist;
-    return quadContains(origin + t*ray.dir, u, v, area) ? t : maxDist;
-}
-
-vec3 quadNormal(vec3 p, vec3 u, vec3 v){
-    return normalize(cross(u, v));
-}
-
-// Geometry -----------------------------------------------------------
-// Signed distances in local coordinates. Pass p - center to move a shape.
+// 4. Built-in SDFs and scene ------------------------------------------
+// Signed distances in local coordinates: negative inside, zero on the boundary, positive outside.
 
 float sphere(vec3 p, float radius){
     return length(p) - radius;
 }
 
-// Ring in the xy plane, axis along z.
+// Ring in the xy plane with its symmetry axis along z.
 float torus(vec3 p, float majorRadius, float minorRadius){
     vec2 profile = vec2(length(p.xy) - majorRadius, p.z);
     return length(profile) - minorRadius;
 }
 
+// Axis-aligned box centered at the origin with half-widths halfSize.
 float box(vec3 p, vec3 halfSize){
     vec3 q = abs(p) - halfSize;
     return length(max(q, 0.)) + min(max(q.x, max(q.y, q.z)), 0.);
 }
 
-// Capped cylinder along y.
+// Capped cylinder along the y axis.
 float cylinder(vec3 p, float radius, float halfHeight){
     vec2 q = vec2(length(p.xz) - radius, abs(p.y) - halfHeight);
     return length(max(q, 0.)) + min(max(q.x, q.y), 0.);
 }
 
-// Distance to the closest point on the segment, minus its radius.
+// Distance to the closest point on the segment from a to b, minus radius.
 float capsule(vec3 p, vec3 a, vec3 b, float radius){
     vec3 ab = b - a;
     float lengthSquared = dot(ab, ab);
@@ -291,293 +198,72 @@ float capsule(vec3 p, vec3 a, vec3 b, float radius){
     return sphere(p - a - t*ab, radius);
 }
 
-// Plane through the origin. The negative side is inside.
+// Half-space bounded by a plane through the origin (negative side is inside).
 float plane(vec3 p, vec3 unitNormal){
     return dot(p, unitNormal);
 }
 
-// The viewer inserts the handwritten scene here.
+// The viewer replaces the line below with the active scene's GLSL file.
 #pragma scene
 
-// Scenes only need to define the extra hooks they use.
+// Scenes with zero-thickness two-sided surfaces define SCENE_SHEETS and isSheet(id).
 #ifndef SCENE_SHEETS
 bool isSheet(int id){ return false; }
 #endif
 
+// Cached SDF values for one point, ordered inner to outer so the first match wins.
 float gSDF[N_OBJ];
+
 void sdfAll(vec3 p){
     for(int i = 0; i < N_OBJ; i++) gSDF[i] = sdfOf(i, p);
 }
 
-#ifndef SCENE_CUSTOM_MARCH
-float sdf_Scene(vec3 p){
+// Unsigned distance to the nearest object boundary (works both inside and outside solids).
+float sdfScene(vec3 p){
     float gap = maxDist;
     for(int i = 0; i < N_OBJ; i++) gap = min(gap, abs(sdfOf(i, p)));
     return gap;
 }
-#endif
-
-// The region ID selects the interior the ray travels through.
-#ifndef SCENE_AMBIENT_MEDIUM
-const Material ambient = white;
-#endif
 
 Material mediumOf(int id){
-    if(id == ID_NONE) return ambient;
+    if(id == ID_NONE) return AIR;
     return materialOf(id);
 }
 
-// Scattering ----------------------------------------------------------
+// 5. Matte room and spherical lamps -----------------------------------
+// The floor lies at y = 0. A camera outside the room sees through the nearest wall.
 
-// REFLECTION AND REFRACTION
-
-// Schlick's approximation uses the angle on the lower-index side.
-// Gloss raises the minimum reflectivity and keeps the bright grazing rim.
-float reflectChance(float ratio, float cosine, float gloss){
-    if(ratio == 1. && gloss == 0.) return 0.;
-
-    float r0 = sq((ratio - 1.) / (ratio + 1.));
-    float fresnel = r0 + (1. - r0)*pow(1. - cosine, 5.);
-    return gloss + (1. - gloss)*fresnel;
-}
-
-// Blend directions with a linear weight, then return to the unit sphere.
-vec3 blurDirection(vec3 dir, vec3 randomDir, float amount){
-    vec3 blended = mix(dir, randomDir, amount);
-    if(blended == vec3(0.)) return dir;  // opposite directions at half strength
-    return normalize(blended);
-}
-
-// Integrate emit * exp(-absorb * t) along the ray.
-vec3 volumeEmission(vec3 emit, vec3 absorb, float dist){
-    vec3 x = absorb * dist;  // optical depth
-    const vec3 threshold = vec3(0.001);
-
-    // Near zero, subtracting exp(-x) from 1 loses precision.
-    // Use the Taylor expansion for just those channels.
-    vec3 taylor = 1. - x/2.;
-    vec3 exact = (1. - exp(-x)) / max(x, threshold);
-
-    return emit * dist * mix(taylor, exact, greaterThanEqual(x, threshold));
-}
-
-void applyMedium(inout Path path, float dist){
-    vec3 emit = path.medium.volumeEmit;
-    vec3 absorb = path.medium.absorb;
-
-    // Collect the light emitted along this segment.
-    if(emit != vec3(0.)){
-        path.radiance += path.throughput * volumeEmission(emit, absorb, dist);
-    }
-
-    // Light from farther away travels through the whole segment.
-    path.throughput *= exp(-absorb * dist);
-}
-
-// If no object claimed the landing, hit.material still holds the old finish.
-void emitFromSurface(inout Path path){
-    if(path.hit.objectID != ID_NONE){
-        path.radiance += path.throughput * path.hit.material.emit;
-    }
-}
-
-// ROULETTE
-// Dim paths are less likely to continue. A path that survives with
-// probability p carries 1/p times the light, so the average stays the same.
-
-void roulette(inout Path path, float scale, float draw){
-    // past maxBounces, scale lowers the chance of survival even for bright paths
-    float p = scale * min(LInf_Norm(path.throughput), 1.);
-
-    // draw is in [0, 1). At p = 0 even a draw of zero ends the path.
-    if(draw >= p){
-        path.keepGoing = false;
-        return;
-    }
-    path.throughput /= p;
-}
-
-void roulette(inout Path path, float scale){ roulette(path, scale, randomFloat()); }
-void roulette(inout Path path){ roulette(path, 1.); }
-
-// At each surface choose reflection, transmission or diffuse scattering.
-// Each event's probability already accounts for its share of the light.
-void scatter(inout Path path, float survivalScale){
-
-    // No surface claimed this point. Move forward to clear the missed hit.
-    if(path.hit.objectID == ID_NONE){
-        roulette(path, survivalScale);
-        if(path.keepGoing) flow(path.ray, 10.*GEO_EPS);
-        return;
-    }
-
-    Material surface = path.hit.material;
-    vec3 n = path.hit.normal;
-
-    // Snell's law. Compute the transmitted angle once for both Fresnel
-    // and the direction of the refracted ray.
-    float ratio = mediumOf(path.hit.frontID).ior / mediumOf(path.hit.backID).ior;
-    float cosI = clamp(-dot(path.ray.dir, n), 0., 1.);
-    float sinT2 = ratio*ratio*(1. - cosI*cosI);
-    float cosT = sqrt(max(0., 1. - sinT2));
-
-    // Evaluate Fresnel on the side with the lower index.
-    float cosine = ratio > 1. ? cosT : cosI;
-    float probSpecular = reflectChance(ratio, cosine, surface.gloss);
-    float probTransmit = (1. - probSpecular)*surface.transmit;
-
-    // Beyond the critical angle cosT is zero, so Fresnel gives 1.
-    // Inside frosted glass the clear fraction reflects and the rest scatters.
-    bool leaving = path.hit.frontID == path.hit.objectID;
-    if(sinT2 > 1. && leaving && surface.transmit > 0.){
-        probSpecular = surface.transmit;
-        probTransmit = 0.;
-    }
-
-    // Choose the event and apply its tint before roulette.
-    float draw = randomFloat();
-    bool specular = draw < probSpecular;
-    bool transmit = !specular && draw < probSpecular + probTransmit;
-    vec3 diffuseDir = normalize(n + randomUnitVec3());
-
-    if(specular){
-        // Reflections whiten toward grazing angles.
-        path.throughput *= mix(surface.specular, vec3(1.), pow(1. - cosI, 5.));
-    }
-    else{
-        path.throughput *= surface.diffuse;
-    }
-
-    roulette(path, survivalScale);
-    if(!path.keepGoing) return;
-
-    // Push along the normal to clear the surface even at grazing angles.
-    vec3 outward = transmit ? -n : n;
-    vec3 origin = path.ray.pos + 7.*GEO_EPS*outward;
-
-    vec3 dir;
-    if(specular){
-        vec3 mirror = reflect(path.ray.dir, n);
-        dir = blurDirection(mirror, diffuseDir, surface.roughness);
-    }
-    else if(transmit){
-        vec3 refracted = ratio*path.ray.dir + (ratio*cosI - cosT)*n;
-        dir = blurDirection(refracted, -diffuseDir, surface.roughness);
-    }
-    else{
-        dir = diffuseDir; // cosine-weighted hemisphere
-    }
-
-    // Only transmission changes sides.
-    path.region = transmit ? path.hit.backID : path.hit.frontID;
-    path.medium = mediumOf(path.region);
-    path.ray = Ray(origin, dir);
-}
-
-// Surface normals and the media on each side --------------------------
-
-// The scene supplies a signed distance field (SDF) for each object.
-// sdfAll fills gSDF once per lookup, in order from inner to outer.
-// The first matching object wins when several share a boundary.
-
-// Estimate the gradient in world space with four tetrahedral samples.
-vec3 normalOf(int id, vec3 p){
-    vec2 k = vec2(1., -1.) * 0.5773;
-    return normalize(
-        k.xyy * sdfOf(id, p + k.xyy*NORMAL_EPS) +
-        k.yyx * sdfOf(id, p + k.yyx*NORMAL_EPS) +
-        k.yxy * sdfOf(id, p + k.yxy*NORMAL_EPS) +
-        k.xxx * sdfOf(id, p + k.xxx*NORMAL_EPS)
-    );
-}
-
-int regionAt(vec3 p){
-    sdfAll(p);
-    for(int i = 0; i < N_OBJ; i++){
-        if(gSDF[i] < 0.) return i;
-    }
-    return ID_NONE;
-}
-
-// Both lookups below use the distances sampled by readSurface.
-int surfaceID(){
-    for(int i = 0; i < N_OBJ; i++){
-        if(abs(gSDF[i]) < HIT_TOLERANCE) return i;
-    }
-    return ID_NONE;
-}
-
-int otherRegion(int id){
-    // A shared wall takes priority over any enclosing solid.
-    if(!isSheet(id)){
-        for(int i = id + 1; i < N_OBJ; i++){
-            if(!isSheet(i) && abs(gSDF[i]) < HIT_TOLERANCE) return i;
-        }
-    }
-
-    // Otherwise use the innermost enclosing solid, or open air.
-    for(int i = 0; i < N_OBJ; i++){
-        if(i != id && !isSheet(i) && gSDF[i] < -HIT_TOLERANCE) return i;
-    }
-    return ID_NONE;
-}
-
-void readSurface(inout Path path, vec3 p){
-    sdfAll(p);
-    int id = surfaceID();
-    path.hit.objectID = id;
-    if(id == ID_NONE) return;
-
-    int other = otherRegion(id);
-    vec3 n = normalOf(id, p);
-    bool leaving = dot(path.ray.dir, n) > 0.;
-
-    path.hit.material = materialOf(id);
-    path.hit.normal = leaving ? -n : n;
-
-    // Sheets have no interior. The surrounding medium touches both faces.
-    int inside = isSheet(id) ? other : id;
-    path.hit.frontID = leaving ? inside : other;
-    path.hit.backID = leaving ? other : inside;
-}
-
-// Read the material from the incoming side, then leave from the surface.
-void landOnSurface(inout Path path, float dist, float backoff){
-    vec3 nearSide = path.ray.pos + max(0., dist - backoff)*path.ray.dir;
-    readSurface(path, nearSide);
-    flow(path.ray, dist);
-}
-
-// Matte room and two spherical emitters --------------------------------
-// The floor is y = 0. A camera outside sees through the nearest wall.
 const vec3 roomCenter = vec3(0., 6., 3.);
 const vec3 roomHalf = vec3(10., 6., 11.);
 #ifndef ROOM_COLOR
 #define ROOM_COLOR (0.15 * vec3(171, 203, 240) / 255.)
 #endif
 
-struct Lamp {
+struct Lamp{
     vec3 center;
     float radius;
     vec3 emission;
 };
 
 const Lamp lamps[] = Lamp[](
-    Lamp(vec3(-4., 6.,  3.), 2.0, 9. * vec3(1., 0.89, 0.76)),
-    Lamp(vec3( 5., 8., -3.), 1.7, 9. * vec3(0.6, 0.8, 1.))
+    Lamp(vec3(-4., 6.,  3.), 2.0, 9. * vec3(1., 0.89, 0.76)),   // warm key light
+    Lamp(vec3( 5., 8., -3.), 1.7, 9. * vec3(0.6, 0.8, 1.))      // cool rim light
 );
 
-float roomTrace(Ray ray, vec3 centre, vec3 halfSize){
-    vec3  o  = ray.pos - centre;
-    vec3  t0 = (-halfSize - o)/ray.dir;
-    vec3  t1 = ( halfSize - o)/ray.dir;
-    vec3  tm = max(t0, t1);
-    vec3  tn = min(t0, t1);
-    float t  = min(tm.x, min(tm.y, tm.z));
-    if(t < 0. || max(tn.x, max(tn.y, tn.z)) > t){ return maxDist; }
-    return min(t, maxDist);
+// Analytic ray-box slab test returning the exit wall so an outside camera looks in.
+float roomTrace(Ray ray, vec3 center, vec3 halfSize){
+    vec3 o = ray.pos - center;
+    vec3 t0 = (-halfSize - o) / ray.dir;
+    vec3 t1 = ( halfSize - o) / ray.dir;
+    vec3 tFar = max(t0, t1);
+    vec3 tNear = min(t0, t1);
+    float exit = min(tFar.x, min(tFar.y, tFar.z));
+    float enter = max(tNear.x, max(tNear.y, tNear.z));
+    if(exit < 0. || enter > exit) return maxDist;
+    return min(exit, maxDist);
 }
 
+// Outward unit normal of the axis-aligned box face closest to p.
 vec3 boxNormal(vec3 p, vec3 halfSize){
     vec3 d = abs(p) - halfSize;
     if(d.y >= d.x && d.y >= d.z) return vec3(0., sign(p.y), 0.);
@@ -585,7 +271,22 @@ vec3 boxNormal(vec3 p, vec3 halfSize){
     return vec3(0., 0., sign(p.z));
 }
 
-// The room follows the subject IDs. Lamps follow the room.
+// Analytic ray-sphere intersection; returns the nearest positive root (works inside too).
+float ballTrace(Ray ray, vec3 center, float radius){
+    vec3 oc = ray.pos - center;
+    float b = dot(oc, ray.dir);
+    float c = dot(oc, oc) - radius*radius;
+    float disc = b*b - c;
+    if(disc < 0.) return maxDist;
+
+    float s = sqrt(disc);
+    float t = -b - s;
+    if(t < 0.) t = -b + s;
+    if(t < 0.) return maxDist;
+    return min(t, maxDist);
+}
+
+// Environment IDs follow the scene's object IDs: ROOM first, then each lamp.
 const int ROOM = N_OBJ;
 
 float traceRoom(Ray ray, out int id){
@@ -607,7 +308,7 @@ void landOnEnvironment(inout Path path, float dist, int id){
     vec3 n;
     Material material;
     if(id == ROOM){
-        n = -boxNormal(p - roomCenter, roomHalf);
+        n = -boxNormal(p - roomCenter, roomHalf);   // room faces inward
         material = white;
         material.diffuse = ROOM_COLOR;
     }
@@ -620,86 +321,155 @@ void landOnEnvironment(inout Path path, float dist, int id){
         );
     }
     if(dot(n, path.ray.dir) > 0.) n = -n;
-    path.hit = Hit(id, material, n, path.region, path.region, false);
+    path.hit = Hit(id, material, n, path.region, path.region);
 }
 
-// March only as far as the closest exact hit --------------------------
+// 6. Sphere tracing and surface lookup --------------------------------
 
-// March the scene's distance field up to the nearest exact hit or the sky.
+const float EPSILON = 0.001;            // distance threshold for hitting a surface
+const float NORMAL_EPS = 0.0002;        // finite-difference step for surface normals
+const float HIT_TOLERANCE = 3.*EPSILON; // covers hit threshold, incoming backoff, and roundoff
+const int MAX_MARCH_STEPS = 2000;
+
+// Sphere trace the scene SDF, stopping early once we reach the room or a lamp.
 float raymarch(Ray ray, float stopDist){
     float t = 0.;
-    float previousRadius = 0.;
-    float stepLength = 0.;
-    for(int i = 0; i < maxMarchSteps; i++){
-        float radius = sdf_Scene(ray.pos);
-
-        // If consecutive spheres don't overlap, the last step may have
-        // skipped a surface. Back up to the edge of the previous sphere.
-        // Tangent spheres can touch right on a sheet. Allow for roundoff.
-        bool overshot = stepLength > previousRadius &&
-                        previousRadius + radius <= stepLength * 1.000001;
-        if(overshot){
-            stepLength = previousRadius - stepLength;
-        }
-        else{
-            float tolerance = EPSILON * (1. + MARCH_CONE * t);
-            if(radius < tolerance){
-                return clamp(t + radius, 0., stopDist);
-            }
-
-            // Only the safe radius can rule out a closer surface.
-            if(t + radius > stopDist){
-                return stopDist;
-            }
-            stepLength = radius * MARCH_RELAX;
-        }
-        previousRadius = radius;
-
-        // Fall back to a safe step if the longer one would cross the stop.
-        if(t + stepLength > stopDist) stepLength = radius;
-
-        t += stepLength;
-        if(t > stopDist){
-            return stopDist;
-        }
-        flow(ray, stepLength);
+    for(int i = 0; i < MAX_MARCH_STEPS; i++){
+        float d = sdfScene(ray.pos);
+        if(d < EPSILON) return min(t + d, stopDist);
+        if(t + d >= stopDist) return stopDist;
+        t += d;
+        flow(ray, d);
     }
-
     return stopDist;
 }
 
-// Find the nearest exact hit before marching the subject SDF.
-float traceStop(Ray ray, out int environment){
-    float stop = traceRoom(ray, environment);
-#ifdef SCENE_EXACT
-    float exact = trace_Scene(ray);
-    if(exact <= stop){
-        stop = exact;
-        environment = ID_NONE;
+// Estimate the SDF gradient with 4 corners of a regular tetrahedron (0.5773 ~ 1/sqrt(3)).
+vec3 normalOf(int id, vec3 p, vec3 fallback){
+    vec2 k = vec2(1., -1.) * 0.5773;
+    vec3 g =
+        k.xyy * sdfOf(id, p + k.xyy*NORMAL_EPS) +
+        k.yyx * sdfOf(id, p + k.yyx*NORMAL_EPS) +
+        k.yxy * sdfOf(id, p + k.yxy*NORMAL_EPS) +
+        k.xxx * sdfOf(id, p + k.xxx*NORMAL_EPS);
+    // Guard singular points where the gradient vanishes so normals never become NaN.
+    return dot(g, g) > 0. ? normalize(g) : fallback;
+}
+
+// Return the innermost solid containing p, or ID_NONE for open air.
+int regionAt(vec3 p){
+    sdfAll(p);
+    for(int i = 0; i < N_OBJ; i++){
+        if(!isSheet(i) && gSDF[i] < 0.) return i;
     }
-#endif
-    return stop;
+    return ID_NONE;
 }
 
-float raytrace(Ray ray, out int environment){
-    float stop = traceStop(ray, environment);
-    float dist = raymarch(ray, stop);
-    if(dist < stop) environment = ID_NONE;
-    return dist;
+// Both helpers below read from gSDF populated by readSurface.
+int surfaceID(){
+    for(int i = 0; i < N_OBJ; i++){
+        if(abs(gSDF[i]) < HIT_TOLERANCE) return i;
+    }
+    return ID_NONE;
 }
 
-// Scattering inside solids --------------------------------------------
+int otherRegion(int id){
+    // A shared wall with a higher-ID solid takes priority over an enclosing solid.
+    if(!isSheet(id)){
+        for(int i = id + 1; i < N_OBJ; i++){
+            if(!isSheet(i) && abs(gSDF[i]) < HIT_TOLERANCE) return i;
+        }
+    }
 
-// A random walk through wax, jade, milk, ... until the next surface.
-// The object's signed distance is negative inside it.
-// Assume the ray starts inside and the proposed flight ends outside.
-// Bisect the flight, keeping the last point on the inside.
+    // Otherwise use the innermost enclosing solid, or open air.
+    for(int i = 0; i < N_OBJ; i++){
+        if(i != id && !isSheet(i) && gSDF[i] < -HIT_TOLERANCE) return i;
+    }
+    return ID_NONE;
+}
+
+void readSurface(inout Path path, vec3 p){
+    sdfAll(p);
+    int id = surfaceID();
+    path.hit.objectID = id;
+    if(id == ID_NONE) return;
+
+    int other = otherRegion(id);
+    vec3 n = normalOf(id, p, -path.ray.dir);
+    bool leaving = dot(path.ray.dir, n) > 0.;
+
+    path.hit.material = materialOf(id);
+    path.hit.normal = leaving ? -n : n;
+
+    // Zero-thickness sheets have no interior: the surrounding medium touches both faces.
+    int inside = isSheet(id) ? other : id;
+    path.hit.frontID = leaving ? inside : other;
+    path.hit.backID = leaving ? other : inside;
+}
+
+// Read the surface slightly on the incoming side, then advance onto the surface.
+void landOnSurface(inout Path path, float dist, float backoff){
+    vec3 nearSide = path.ray.pos + max(0., dist - backoff)*path.ray.dir;
+    readSurface(path, nearSide);
+    flow(path.ray, dist);
+}
+
+// 7. Medium attenuation and Russian roulette --------------------------
+
+// Blend two unit directions linearly and renormalize onto the unit sphere.
+vec3 blurDirection(vec3 dir, vec3 randomDir, float amount){
+    vec3 blended = mix(dir, randomDir, amount);
+    return dot(blended, blended) > 0. ? normalize(blended) : dir;
+}
+
+// Integrate emit * exp(-absorb * t) from t = 0 to dist along a uniform segment.
+vec3 volumeEmission(vec3 emit, vec3 absorb, float dist){
+    vec3 x = absorb * dist;     // optical depth
+    const vec3 threshold = vec3(0.001);
+
+    // For tiny x, 1 - exp(-x) suffers cancellation; use the Taylor approximation 1 - x/2.
+    vec3 taylor = 1. - 0.5*x;
+    vec3 exact = (1. - exp(-x)) / max(x, threshold);
+    return emit * dist * mix(taylor, exact, greaterThanEqual(x, threshold));
+}
+
+void applyMedium(inout Path path, float dist){
+    vec3 emit = path.medium.volumeEmit;
+    vec3 absorb = path.medium.absorb;
+
+    if(emit != vec3(0.)){
+        path.radiance += path.throughput * volumeEmission(emit, absorb, dist);
+    }
+    path.throughput *= exp(-absorb * dist);     // Beer-Lambert attenuation
+}
+
+void emitFromSurface(inout Path path){
+    if(path.hit.objectID != ID_NONE){
+        path.radiance += path.throughput * path.hit.material.emit;
+    }
+}
+
+// Russian roulette ends dim paths early and divides survivors by p to keep the average exact.
+void roulette(inout Path path, float scale){
+    float brightest = max(path.throughput.r, max(path.throughput.g, path.throughput.b));
+    float p = scale * min(brightest, 1.);
+
+    // randomFloat() is in [0, 1), so p = 0 always terminates the path.
+    if(randomFloat() >= p){
+        path.keepGoing = false;
+        return;
+    }
+    path.throughput /= p;
+}
+
+// 8. Subsurface walk and surface scattering ---------------------------
+
+// Bisect a flight that starts inside (sdf < 0) and ends outside (sdf >= 0) to find the wall.
 float distanceToBoundary(Ray ray, float dist, int region){
     float a = 0.;
     float b = dist;
-
     for(int i = 0; i < 16; i++){
-        float mid = (a + b)/2.;
+        float mid = 0.5*(a + b);
         vec3 p = ray.pos + mid*ray.dir;
         if(sdfOf(region, p) < 0.) a = mid;
         else b = mid;
@@ -707,41 +477,115 @@ float distanceToBoundary(Ray ray, float dist, int region){
     return a;
 }
 
-// We trust the normal push to start the walk inside the solid. It can
-// jump through a thin wall or fall short if the surface estimate is off.
+// Random walk inside a scattering solid (jade, wax, foam) until the ray exits or dies.
+// Elementary simplification: testing only the endpoint ignores thin exterior gaps or nested objects.
 void mediumWalk(inout Path path){
     Material medium = path.medium;
-    path.distance = 0.;
-    path.hit.isSky = false;
 
     for(int i = 0; i < 1000; i++){
         float dist = randomExponential(medium.meanFreePath);
         vec3 next = path.ray.pos + dist*path.ray.dir;
 
-        // Travel to the next particle, or to the surface if it comes first.
+        // Advance to the next scattering particle, or stop at the boundary if it comes first.
         bool hitSurface = sdfOf(path.region, next) >= 0.;
         if(hitSurface) dist = distanceToBoundary(path.ray, dist, path.region);
 
         applyMedium(path, dist);
-        path.distance += dist;
-
         if(hitSurface){
-            landOnSurface(path, dist, GEO_EPS/2.);
+            landOnSurface(path, dist, 0.5*EPSILON);
             return;
         }
 
         path.ray.pos = next;
-        roulette(path);
+        roulette(path, 1.);
         if(!path.keepGoing) return;
 
         path.ray.dir = blurDirection(path.ray.dir, randomUnitVec3(), medium.scatter);
     }
 
-    // Safety limit for a ray trapped in the interior.
+    // Safety cap for a ray trapped inside a very dense scatterer.
     path.keepGoing = false;
 }
 
-// Trace one path ------------------------------------------------------
+// Schlick's Fresnel approximation (angle on the lower-index side) raised by gloss.
+float reflectChance(float ratio, float cosine, float gloss){
+    if(ratio == 1. && gloss == 0.) return 0.;
+
+    float r = (ratio - 1.) / (ratio + 1.);
+    float r0 = r*r;
+    float fresnel = r0 + (1. - r0)*pow(1. - cosine, 5.);
+    return gloss + (1. - gloss)*fresnel;
+}
+
+// Choose reflection, transmission, or diffuse bounce; probabilities already weight each outcome.
+void scatter(inout Path path, float survivalScale){
+    // If no surface claimed a grazing near-hit, nudge past it and keep going.
+    if(path.hit.objectID == ID_NONE){
+        roulette(path, survivalScale);
+        if(path.keepGoing) flow(path.ray, 10.*EPSILON);
+        return;
+    }
+
+    Material surface = path.hit.material;
+    vec3 n = path.hit.normal;
+
+    // Snell's law: compute the transmitted angle once for both Fresnel and refraction.
+    float ratio = mediumOf(path.hit.frontID).ior / mediumOf(path.hit.backID).ior;
+    float cosI = clamp(-dot(path.ray.dir, n), 0., 1.);
+    float sinT2 = ratio*ratio*(1. - cosI*cosI);
+    bool totalInternalReflection = sinT2 > 1.;
+    float cosT = totalInternalReflection ? 0. : sqrt(1. - sinT2);
+
+    // Evaluate Fresnel on the lower-index side; beyond the critical angle all light reflects.
+    float cosine = ratio > 1. ? cosT : cosI;
+    float probSpecular = totalInternalReflection ? 1. : reflectChance(ratio, cosine, surface.gloss);
+    float probTransmit = (1. - probSpecular)*surface.transmit;
+
+    // Pick one bounce event and apply its color weight before Russian roulette.
+    float draw = randomFloat();
+    bool specular = draw < probSpecular;
+    bool transmit = !specular && draw < probSpecular + probTransmit;
+
+    // Adding a uniform unit vector to the normal produces a cosine-weighted hemisphere.
+    vec3 diffuseVec = n + randomUnitVec3();
+    vec3 diffuseDir = dot(diffuseVec, diffuseVec) > 1e-8 ? normalize(diffuseVec) : n;
+
+    if(specular){
+        // Grazing reflections whiten toward 1, matching Schlick's curve for metals.
+        path.throughput *= mix(surface.specular, vec3(1.), pow(1. - cosI, 5.));
+    }
+    else{
+        path.throughput *= surface.diffuse;
+    }
+
+    roulette(path, survivalScale);
+    if(!path.keepGoing) return;
+
+    // Push along the normal to clear the surface cleanly even at grazing angles.
+    vec3 outward = transmit ? -n : n;
+    vec3 origin = path.ray.pos + 5.*EPSILON*outward;
+
+    // Blending toward diffuseDir guarantees rough reflections and refractions stay on the right side.
+    vec3 dir;
+    if(specular){
+        vec3 mirror = reflect(path.ray.dir, n);
+        dir = blurDirection(mirror, diffuseDir, surface.roughness);
+    }
+    else if(transmit){
+        vec3 refracted = ratio*path.ray.dir + (ratio*cosI - cosT)*n;
+        dir = blurDirection(refracted, -diffuseDir, surface.roughness);
+    }
+    else{
+        dir = diffuseDir;
+    }
+
+    // Only transmission crosses into the region on the other side of the boundary.
+    path.region = transmit ? path.hit.backID : path.hit.frontID;
+    path.medium = mediumOf(path.region);
+    path.ray = Ray(origin, dir);
+}
+
+// 9. Path loop and pixel average --------------------------------------
 
 void stepForward(inout Path path){
     if(path.region != ID_NONE && path.medium.meanFreePath > 0.){
@@ -749,56 +593,50 @@ void stepForward(inout Path path){
         return;
     }
 
-    // Travel straight through air and non-scattering solids.
+    // Find the closest room/lamp hit, then march subject SDFs only up to that distance.
     int environment;
-    float dist = raytrace(path.ray, environment);
-    path.distance = dist;
-    path.hit.isSky = dist >= maxDist;
+    float roomDist = traceRoom(path.ray, environment);
+    float dist = raymarch(path.ray, roomDist);
     applyMedium(path, dist);
-    if(path.hit.isSky) flow(path.ray, dist);
-    else if(environment != ID_NONE) landOnEnvironment(path, dist, environment);
-    else landOnSurface(path, dist, GEO_EPS);
+
+    if(dist >= maxDist){
+        path.keepGoing = false;     // escaped outside the room; no background light
+        return;
+    }
+    if(dist < roomDist) landOnSurface(path, dist, EPSILON);
+    else landOnEnvironment(path, dist, environment);
 }
 
-// Give long paths a few extra chances to find light, especially in glass.
-// Roulette compensates surviving paths for the lower survival probability.
-const int   RR_TAIL_LEN = 12;
-const float RR_TAIL     = 0.75;
+const int MAX_BOUNCES = 50;
+const int RR_TAIL_LEN = 12;     // extra tail bounces with lowered survival reduce cutoff bias
+const float RR_TAIL = 0.75;
 
-vec3 pathTrace(Path path, out float firstHit){
-    firstHit = 0.;
-
-    for(int bounce = 0; bounce < maxBounces + RR_TAIL_LEN; ++bounce){
+vec3 pathTrace(Path path){
+    for(int bounce = 0; bounce < MAX_BOUNCES + RR_TAIL_LEN; bounce++){
         stepForward(path);
         if(!path.keepGoing) break;
 
-        if(path.hit.isSky) break; // no light outside the room
-        if(bounce == 0) firstHit = path.distance;
-
-        // Collect the surface's own light before the bounce changes the weight.
+        // Collect surface emission before scattering updates throughput.
         emitFromSurface(path);
-        float survivalScale = bounce < maxBounces ? 1. : RR_TAIL;
+        float survivalScale = bounce < MAX_BOUNCES ? 1. : RR_TAIL;
         scatter(path, survivalScale);
         if(!path.keepGoing) break;
     }
-
     return path.radiance;
 }
-
-// One pixel -----------------------------------------------------------
 
 Path cameraPath(vec2 fragCoord){
     initRandom(fragCoord, sampleNumber);
     Ray ray = cameraRay(fragCoord);
     Path path = initializePath(ray);
 
-    // The camera can start inside glass or a scattering solid.
+    // Handle a camera placed inside glass or a scattering solid.
     path.region = regionAt(ray.pos);
     path.medium = mediumOf(path.region);
     return path;
 }
 
-// Average one more sample into the image. A bad sample counts as black.
+// Fold the nth sample into the running average; discard any NaN/Inf as black.
 vec3 accumulate(highp sampler2D previous, vec3 next, float n){
     if(any(isnan(next)) || any(isinf(next))) next = vec3(0.);
     if(n == 1.) return next;
@@ -812,7 +650,6 @@ out vec4 fragColor;
 
 void main(){
     Path path = cameraPath(gl_FragCoord.xy);
-    float firstHit;
-    vec3 color = pathTrace(path, firstHit);
-    fragColor = vec4(accumulate(previousImage, color, sampleNumber), firstHit);
+    vec3 color = pathTrace(path);
+    fragColor = vec4(accumulate(previousImage, color, sampleNumber), 1.);
 }

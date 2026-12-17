@@ -175,7 +175,7 @@ async function start() {
         gl.useProgram(trace)
         // Each new render starts with the current view and lens settings.
         if (samples === 0) {
-            gl.uniform2f(uniform('iResolution'), canvas.width, canvas.height)
+            gl.uniform2f(uniform('resolution'), canvas.width, canvas.height)
             gl.uniform3fv(uniform('location'), eye)
             gl.uniformMatrix3fv(uniform('facing'), false, facing)
             for (const input of sliders) {

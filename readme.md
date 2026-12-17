@@ -250,10 +250,10 @@ There is no sky light outside the room.
 
 ## Read the code
 
-- [tracer.glsl](tracer.glsl) defines the camera, materials and intersections.
-  Start at the bottom with main and pathTrace. Each bounce calls stepForward,
-  collects emission, then scatters. The last line averages the sample into
-  the previous image. Alpha carries the first hit distance.
+- [tracer.glsl](tracer.glsl) walks through one light path from top to bottom:
+  random numbers, camera, materials, SDFs, room, marching, scattering, and
+  the path loop. Each bounce calls `stepForward`, collects emission, then
+  scatters, and the last line averages the sample into the previous image.
 - [main.js](main.js) inserts the scene at the marked line, alternates two
   floating-point textures and tone maps the result for display.
 - [camera.js](camera.js) controls mouse navigation and the starting pose.
